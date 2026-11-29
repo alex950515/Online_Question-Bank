@@ -34,7 +34,7 @@
     
     <!-- Firebase SDK (v9 模組化 CDN) -->
     <script type="module">
-        import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+        import { initializeApp, getApps, getApp, deleteApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
         import { getDatabase, ref, set, get } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-database.js";
 
         window.initializeApp = initializeApp;
@@ -42,6 +42,16 @@
         window.ref = ref;
         window.set = set;
         window.get = get;
+
+        // 中斷連接：釋放 Firebase App，之後可用新的設定重新連接
+        window.firebaseDisconnectSDK = async function() {
+            try {
+                for (const app of getApps()) await deleteApp(app);
+            } catch (err) {
+                console.warn("Firebase 中斷連接時發生錯誤:", err);
+            }
+            window.db = null;
+        };
 
         window.initFirebase = function(config) {
             try {
@@ -677,8 +687,11 @@
                 <textarea id="firebaseConfigInput" rows="3" class="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-[11px] font-mono focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-sky-400/50 focus:border-sky-500 outline-none transition" placeholder='貼上 config 物件, 例如:&#10;{"apiKey": "...", "databaseURL": "..."}'></textarea>
 
                 <div class="flex gap-2">
-                    <button onclick="setupFirebase()" class="bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white px-3 py-1.5 rounded-xl text-xs w-full font-semibold shadow-sm transition">
+                    <button onclick="setupFirebase()" class="bg-slate-800 dark:bg-slate-700 hover:bg-slate-900 dark:hover:bg-slate-600 text-white px-3 py-1.5 rounded-xl text-xs flex-1 font-semibold shadow-sm transition">
                         初始化與連接
+                    </button>
+                    <button type="button" id="firebaseDisconnectBtn" onclick="disconnectFirebase()" class="bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-800/60 px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1" title="中斷 Firebase 連接並清除此裝置儲存的設定">
+                        <i class="fa-solid fa-link-slash"></i> 中斷連接
                     </button>
                 </div>
 
@@ -1749,12 +1762,39 @@
                             <p class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(rec.scopeTitle)}</p>
                             <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">${rec.timestamp} · 對 ${rec.correctCount}/${rec.total} 題</p>
                         </div>
-                        <span class="px-2.5 py-1 rounded-lg text-xs font-black border shrink-0 ${scoreColor}">
-                            ${rec.scorePercent}分
-                        </span>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-black border ${scoreColor}">
+                                ${rec.scorePercent}分
+                            </span>
+                            <button type="button" onclick="event.stopPropagation(); deleteQuizHistoryRecord('${rec.id}')" title="刪除這筆紀錄" class="w-7 h-7 rounded-lg text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center transition">
+                                <i class="fa-solid fa-trash-can text-[11px]"></i>
+                            </button>
+                        </div>
                     </div>
                 `;
             }).join('');
+        }
+
+        // 刪除單筆測驗紀錄
+        function deleteQuizHistoryRecord(recId) {
+            const rec = (window.quizHistory || []).find(r => r.id === recId);
+            if (!rec) return;
+            showConfirm(
+                '刪除測驗紀錄',
+                `確定要刪除「${rec.scopeTitle}」（${rec.timestamp}，${rec.scorePercent} 分）這筆紀錄嗎？此操作無法復原。`,
+                () => {
+                    window.quizHistory = window.quizHistory.filter(r => r.id !== recId);
+                    localStorage.setItem('independent_quiz_history_v1', JSON.stringify(window.quizHistory));
+                    // 若正在檢視這筆紀錄的成績報告，返回測驗設定
+                    if (activeQuizSession && activeQuizSession.status === 'submitted' && activeQuizSession.id === recId) {
+                        activeQuizSession = null;
+                    }
+                    persistUiState();
+                    renderQuizHistorySidebar();
+                    renderQuizWorkspace();
+                    showToast('已刪除該筆測驗紀錄', 'info');
+                }
+            );
         }
 
         function clearQuizHistory() {
@@ -3318,6 +3358,44 @@
             }
         }
 
+        function isFirebaseConnected() {
+            return Boolean(window.firebaseActiveConfig || localStorage.getItem('firebase_config_cache'));
+        }
+
+        function setFirebaseStatusDisconnected() {
+            const statusEl = document.getElementById('firebaseStatus');
+            if (!statusEl) return;
+            statusEl.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> 未連接';
+            statusEl.className = 'inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold';
+        }
+
+        // 中斷雲端連接：清除此裝置儲存的 Firebase 設定 (不會刪除本機題庫，也不會刪除雲端資料)
+        function disconnectFirebase() {
+            if (!isFirebaseConnected()) {
+                setFirebaseStatusDisconnected();
+                showToast('目前沒有連接 Firebase', 'info');
+                return;
+            }
+            showConfirm(
+                '中斷雲端連接',
+                '確定要中斷 Firebase 連接嗎？此裝置儲存的連線設定會被清除，之後需重新貼上設定才能推送或拉取。本機題庫與雲端資料都不會被刪除。',
+                async () => {
+                    window.firebaseActiveConfig = null;
+                    localStorage.removeItem('firebase_config_cache');
+                    const inputEl = document.getElementById('firebaseConfigInput');
+                    if (inputEl) inputEl.value = '';
+                    if (typeof window.firebaseDisconnectSDK === 'function') {
+                        await window.firebaseDisconnectSDK();
+                    } else {
+                        window.db = null;
+                    }
+                    setFirebaseStatusDisconnected();
+                    showToast('已中斷 Firebase 連接', 'info');
+                },
+                { okText: '中斷連接', icon: 'fa-link-slash' }
+            );
+        }
+
         function getFirebaseRestEndpoint() {
             const cfg = window.firebaseActiveConfig || {};
             const baseUrl = (cfg.databaseURL || '').replace(/\/+$/, '');
@@ -3584,7 +3662,7 @@
             setTimeout(() => toast.remove(), 3100);
         }
 
-        function showConfirm(title, message, onConfirm) {
+        function showConfirm(title, message, onConfirm, opts = {}) {
             const modal = document.getElementById('customConfirmModal');
             const titleEl = document.getElementById('confirmTitle');
             const msgEl = document.getElementById('confirmMessage');
@@ -3592,6 +3670,9 @@
             const cancelBtn = document.getElementById('confirmCancelBtn');
             if (!modal || !okBtn || !cancelBtn) return;
 
+            okBtn.innerText = opts.okText || '確定刪除';
+            const iconEl = document.querySelector('#confirmIconContainer i');
+            if (iconEl) iconEl.className = 'fa-solid ' + (opts.icon || 'fa-triangle-exclamation');
             titleEl.innerText = title;
             msgEl.innerText = message;
             modal.classList.remove('hidden');
@@ -3658,7 +3739,7 @@
             const badge = document.getElementById('questionCountBadge');
             if (!badge) return;
             if (currentSystemMode === 'quiz') {
-                badge.innerText = `測驗 ${(window.quizBank || []).length} 題`;
+                badge.innerText = `${(window.quizBank || []).length} 題`;
                 badge.title = '測驗題庫總題數';
             } else {
                 badge.innerText = `${(window.questionBank || []).length} 題`;
