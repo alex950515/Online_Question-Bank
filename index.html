@@ -319,7 +319,10 @@
                         <span class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                             <i class="fa-solid fa-magnifying-glass text-sky-500 dark:text-sky-400"></i> 題庫搜尋與篩選（已折疊）
                         </span>
-                        <span id="searchResultCountCollapsed" class="text-sky-900 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/60 px-2.5 py-0.5 rounded-full font-bold text-[11px] border border-sky-100 dark:border-sky-900/40">共 0 題</span>
+                        <div class="flex items-center gap-1.5">
+                            <span id="searchResultCountCollapsed" class="text-sky-900 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/60 px-2.5 py-0.5 rounded-full font-bold text-[11px] border border-sky-100 dark:border-sky-900/40">共 0 題</span>
+                            <span id="searchRemainingCountCollapsed" class="text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full font-bold text-[11px] border border-emerald-100 dark:border-emerald-900/40" title="未加刪除線的題數">剩餘 0 題</span>
+                        </div>
                     </div>
                     <button type="button" onclick="toggleSearchSection()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition flex items-center gap-1.5" title="展開搜尋篩選區塊">
                         <i class="fa-solid fa-chevron-down text-[10px] text-sky-500"></i>
@@ -400,12 +403,19 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2 ml-auto">
+                        <!-- 右側：上方「共X題」；下方與「讀取 HTML 篩選題目」同一列：清除刪除線、剩餘X題、折疊 -->
+                        <div class="flex flex-col justify-between items-end self-stretch gap-1.5 ml-auto">
                             <span id="searchResultCount" class="text-sky-900 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/60 px-2.5 py-0.5 rounded-full font-bold text-[11px] border border-sky-100 dark:border-sky-900/40">共 0 題</span>
-                            <button type="button" id="toggleSearchSectionBtn" onclick="toggleSearchSection()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition flex items-center gap-1" title="折疊搜尋篩選區塊">
-                                <i id="toggleSearchSectionIcon" class="fa-solid fa-chevron-up text-[10px] text-sky-500"></i>
-                                <span id="toggleSearchSectionText">折疊</span>
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="clearStrikeBtn" onclick="clearVisibleStrikes()" class="hidden items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700 transition" title="清除目前顯示題目的刪除線">
+                                    <i class="fa-solid fa-eraser text-[10px]"></i> 清除刪除線
+                                </button>
+                                <span id="searchRemainingCount" class="text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full font-bold text-[11px] border border-emerald-100 dark:border-emerald-900/40" title="未加刪除線的題數">剩餘 0 題</span>
+                                <button type="button" id="toggleSearchSectionBtn" onclick="toggleSearchSection()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition flex items-center gap-1" title="折疊搜尋篩選區塊">
+                                    <i id="toggleSearchSectionIcon" class="fa-solid fa-chevron-up text-[10px] text-sky-500"></i>
+                                    <span id="toggleSearchSectionText">折疊</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -834,6 +844,10 @@
         let selectedLanguage = savedUiState.selectedLanguage || 'ALL'; // 'ALL' | 'ZH' | 'EN'
         let selectedQuestionType = savedUiState.selectedQuestionType || 'ALL'; // 'ALL' | 'SINGLE_MULTI' | 'SINGLE' | 'MULTI' | 'FILL'
         let isSearchSectionCollapsed = Boolean(savedUiState.isSearchSectionCollapsed);
+        // 題庫總覽「刪除線」標記 (只存在此裝置，不影響題目本身)
+        let struckQuestionIds = new Set((() => {
+            try { return JSON.parse(localStorage.getItem('overview_struck_ids_v1')) || []; } catch (e) { return []; }
+        })());
         let htmlFilterQuestions = []; // 從 HTML 考卷解析出的待篩選題目清單
         let htmlFilterFileName = '';
         let currentEditingQuestionId = null;
@@ -2840,6 +2854,32 @@
             });
         }
 
+        function saveStruckIds() {
+            try { localStorage.setItem('overview_struck_ids_v1', JSON.stringify([...struckQuestionIds])); } catch (e) {}
+        }
+
+        // 切換單題刪除線
+        function toggleQuestionStrike(id) {
+            const key = String(id);
+            if (struckQuestionIds.has(key)) struckQuestionIds.delete(key);
+            else struckQuestionIds.add(key);
+            saveStruckIds();
+            const container = document.getElementById('resultsContainer');
+            const scroll = container ? container.scrollTop : 0;
+            performSearch();
+            if (container) container.scrollTop = scroll;
+        }
+
+        // 清除目前顯示範圍內的刪除線
+        function clearVisibleStrikes() {
+            const visible = (window.__lastOverviewList || []).map(q => String(q.id));
+            let cleared = 0;
+            visible.forEach(id => { if (struckQuestionIds.delete(id)) cleared++; });
+            saveStruckIds();
+            performSearch();
+            showToast(cleared > 0 ? `已清除 ${cleared} 題的刪除線` : '目前範圍沒有刪除線', 'info');
+        }
+
         // 搜尋比對與渲染卡片
         function performSearch() {
             persistUiState();
@@ -2914,6 +2954,21 @@
             document.getElementById('searchResultCount').innerText = countText;
             const collapsedCountEl = document.getElementById('searchResultCountCollapsed');
             if (collapsedCountEl) collapsedCountEl.innerText = countText;
+            const mobileCountEl = document.getElementById('searchResultCountMobile');
+            if (mobileCountEl) mobileCountEl.innerText = countText;
+
+            // 剩餘題數 = 目前顯示的題目中，尚未加刪除線的題數
+            const struckVisible = list.filter(q => struckQuestionIds.has(String(q.id))).length;
+            const remainingText = `剩餘 ${list.length - struckVisible} 題`;
+            ['searchRemainingCount', 'searchRemainingCountCollapsed'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = remainingText;
+            });
+            const clearStrikeBtn = document.getElementById('clearStrikeBtn');
+            if (clearStrikeBtn) {
+                clearStrikeBtn.classList.toggle('hidden', struckVisible === 0);
+                clearStrikeBtn.classList.toggle('inline-flex', struckVisible > 0);
+            }
 
             if (displayList.length === 0) {
                 container.innerHTML = `
@@ -2944,14 +2999,23 @@
                 const categoryLabel = item.subcategory 
                     ? `${item.category} / ${item.subcategory}` 
                     : item.category;
+                const isStruck = struckQuestionIds.has(String(item.id));
+                const strikeCls = isStruck ? 'line-through decoration-2 decoration-rose-500/70 opacity-50' : '';
 
                 return `
-                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-300 space-y-3.5">
+                    <div data-question-card data-struck="${isStruck}" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border ${isStruck ? 'border-slate-200/60 dark:border-slate-800/60 bg-slate-50/80 dark:bg-slate-900/60' : 'border-slate-200/80 dark:border-slate-800'} shadow-sm hover:shadow-md transition-all duration-300 space-y-3.5">
                         <div class="flex justify-between items-center text-xs">
                             <div class="flex gap-1.5 items-center">
                                 <span class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-lg font-semibold text-[11px] border border-slate-200/50 dark:border-slate-700">${categoryLabel}</span>
                             </div>
                             <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="toggleQuestionStrike('${item.id}')" title="${isStruck ? '取消刪除線' : '加上刪除線（標記已作答，不再計入剩餘題數）'}" class="text-[11px] font-semibold flex items-center gap-1 transition px-2.5 py-1 rounded-lg border ${
+                                    isStruck
+                                    ? 'bg-rose-500 text-white border-rose-600 hover:bg-rose-600'
+                                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 border-slate-200/80 dark:border-slate-700'
+                                }">
+                                    <i class="fa-solid fa-strikethrough"></i> ${isStruck ? '取消刪除線' : '刪除線'}
+                                </button>
                                 <button onclick="openEditModal('${item.id}')" class="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 text-[11px] font-semibold flex items-center gap-1 transition bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 px-2.5 py-1 rounded-lg border border-amber-200/60 dark:border-amber-800/50">
                                     <i class="fa-regular fa-pen-to-square"></i> 編輯
                                 </button>
@@ -2964,7 +3028,7 @@
                             </div>
                         </div>
 
-                        <div class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed">
+                        <div data-question-text class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed ${strikeCls}">
                             <span class="inline-block bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 text-xs px-2 py-0.5 rounded-md font-extrabold mr-1.5">${index + 1}</span>${highlightedQuestion}
                             ${overviewShowTranslation ? trHtml(item.question, 'ml-0.5') : ''}
                         </div>
@@ -2979,7 +3043,7 @@
                             </div>
                         ` : ''}
 
-                        <div class="space-y-2 pt-1">
+                        <div class="space-y-2 pt-1 ${strikeCls}">
                             ${(item.answers || []).map((ans, aIdx) => {
                                 const highlightedAns = highlightText(ans, query);
                                 const clickAttrs = isFillQuestion 
@@ -3409,7 +3473,8 @@
                 quizHistory: window.quizHistory || [],
                 quizCategoryOrder: window.quizCategoryOrder || [],
                 quizSubCategoryOrder: window.quizSubCategoryOrder || {},
-                translationMap: window.translationMap || {}
+                translationMap: window.translationMap || {},
+                struckIds: [...struckQuestionIds]
             };
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportData, null, 2));
             const anchor = document.createElement('a');
@@ -3465,6 +3530,10 @@
                         if (imported.quizSubCategoryOrder && typeof imported.quizSubCategoryOrder === 'object') {
                             window.quizSubCategoryOrder = imported.quizSubCategoryOrder;
                             localStorage.setItem('quiz_sub_category_order_v1', JSON.stringify(window.quizSubCategoryOrder));
+                        }
+                        if (Array.isArray(imported.struckIds)) {
+                            struckQuestionIds = new Set(imported.struckIds.map(String));
+                            saveStruckIds();
                         }
                         if (imported.translationMap && typeof imported.translationMap === 'object' && !Array.isArray(imported.translationMap)) {
                             window.translationMap = imported.translationMap;
@@ -3712,6 +3781,8 @@
                     questions: window.questionBank || [],
                     practiceNotes: notes,
                     translations: Object.entries(window.translationMap || {}).map(([s, t]) => ({ s, t })),
+                    struckIds: [...struckQuestionIds],
+                    struckSync: true,
                     categoryOrder: window.categoryOrder || [],
                     subCategoryOrder: window.subCategoryOrder || {},
                     quizMode: {
@@ -3821,6 +3892,12 @@
                         if (typeof data.practiceNotes === 'string') {
                             localStorage.setItem('practice_schedule_notes', data.practiceNotes);
                             loadPracticeNotes();
+                        }
+                        // 刪除線：雲端由新版推送 (有 struckSync 標記) 時以雲端為準；空清單在雲端不會被保存，所以沒有 struckIds 代表沒有任何刪除線
+                        // 舊版雲端資料沒有此標記，保留本機刪除線
+                        if (data.struckSync) {
+                            struckQuestionIds = new Set(normalizeFirebaseArray(data.struckIds).map(String));
+                            saveStruckIds();
                         }
                         if (data.translations !== undefined) {
                             const map = {};
