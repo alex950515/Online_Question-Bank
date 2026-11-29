@@ -382,6 +382,9 @@
                             </div>
 
                             <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" id="overviewTranslateBtn" onclick="translateEnglishQuestions('overview', 'overviewTranslateBtn')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-semibold transition shrink-0 disabled:opacity-60 disabled:cursor-wait" title="點一下翻譯英文題目（含答案），再點一下恢復原文">
+                                    <i class="fa-solid fa-language"></i> <span>翻譯英文題</span>
+                                </button>
                                 <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 text-[11px] font-semibold cursor-pointer transition shrink-0" title="讀取 HTML 篩選題目">
                                     <i class="fa-solid fa-file-code"></i>
                                     <span>讀取 HTML 篩選題目</span>
@@ -577,7 +580,7 @@
 
     <!-- 編輯題目與答案 Modal 彈窗 -->
     <div id="editQuestionModal" class="fixed inset-0 bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-md hidden items-center justify-center z-50 p-4" onclick="if(event.target===this) closeEditModal()">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800 animate-modal" onclick="event.stopPropagation()">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800 animate-modal" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800">
                 <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <i class="fa-regular fa-pen-to-square text-amber-500"></i> 編輯題目與答案
@@ -605,6 +608,12 @@
                 <div>
                     <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">正確答案 (一列一個答案)</label>
                     <textarea id="editAnswersInput" rows="3" class="w-full p-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-sky-400/50 focus:border-sky-500 transition outline-none font-mono"></textarea>
+                </div>
+
+                <div class="space-y-2 p-3 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/50">
+                    <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300"><i class="fa-solid fa-language mr-1"></i>中文翻譯（英文題目才會顯示；留空則不顯示）</p>
+                    <textarea id="editQuestionTrInput" rows="2" placeholder="題目翻譯" class="w-full p-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-400/50 focus:border-emerald-500 transition outline-none"></textarea>
+                    <textarea id="editAnswersTrInput" rows="2" placeholder="答案翻譯（一列對應一個答案）" class="w-full p-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-400/50 focus:border-emerald-500 transition outline-none"></textarea>
                 </div>
             </div>
 
@@ -715,7 +724,7 @@
 
     <!-- 編輯測驗題目 Modal 彈窗 (獨立用於測驗模式題庫管理) -->
     <div id="editQuizQuestionModal" class="fixed inset-0 bg-slate-900/50 dark:bg-slate-950/80 backdrop-blur-md hidden items-center justify-center z-50 p-4" onclick="if(event.target===this) closeEditQuizQuestionModal()">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800 animate-modal" onclick="event.stopPropagation()">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4 border border-slate-100 dark:border-slate-800 animate-modal" onclick="event.stopPropagation()">
             <div class="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800">
                 <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <i class="fa-regular fa-pen-to-square text-indigo-500"></i> 編輯測驗題目
@@ -748,6 +757,13 @@
                 <div>
                     <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">正確答案 (一列一個答案)</label>
                     <textarea id="editQuizAnswersInput" rows="2" class="w-full p-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-indigo-400/50 focus:border-indigo-500 transition outline-none font-mono"></textarea>
+                </div>
+
+                <div class="space-y-2 p-3 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/50">
+                    <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300"><i class="fa-solid fa-language mr-1"></i>中文翻譯（英文題目才會顯示；留空則不顯示）</p>
+                    <textarea id="editQuizQuestionTrInput" rows="2" placeholder="題目翻譯" class="w-full p-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-400/50 focus:border-emerald-500 transition outline-none"></textarea>
+                    <textarea id="editQuizOptionsTrInput" rows="3" placeholder="選項翻譯（一列對應一個選項）" class="w-full p-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-400/50 focus:border-emerald-500 transition outline-none"></textarea>
+                    <textarea id="editQuizAnswersTrInput" rows="2" placeholder="答案翻譯（一列對應一個答案）" class="w-full p-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-emerald-400/50 focus:border-emerald-500 transition outline-none"></textarea>
                 </div>
             </div>
 
@@ -866,7 +882,9 @@
                 quizPrefRangeStart,
                 quizPrefRangeEnd,
                 quizPrefRangeShuffle,
-                activeQuizSession
+                activeQuizSession,
+                overviewShowTranslation,
+                quizShowTranslationView
             };
             try {
                 localStorage.setItem('cloud_bank_ui_state_v1', JSON.stringify(stateToSave));
@@ -959,6 +977,14 @@
                             }">
                                 <i class="fa-solid ${isManagingQuizQuestions ? 'fa-check' : 'fa-list-check'}"></i>
                                 <span>${isManagingQuizQuestions ? '完成題目管理' : '管理範圍內題目'}</span>
+                            </button>
+                            <button type="button" id="quizTranslateBtn" onclick="translateEnglishQuestions('quiz', 'quizTranslateBtn')" title="點一下翻譯範圍內的英文題目、選項與答案，再點一下恢復原文" class="px-3 py-1 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-wait ${
+                                quizShowTranslationView
+                                ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                                : 'bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                            }">
+                                <i class="fa-solid fa-language"></i>
+                                <span>${quizShowTranslationView ? '恢復原文' : '翻譯英文題'}</span>
                             </button>
                             <span class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/50">
                                 範圍內共 ${pool.length} 題
@@ -1139,14 +1165,15 @@
                                 </button>
                             </div>
                         </div>
-                        <div class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.question)}</div>
+                        <div class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.question)}${quizShowTranslationView ? trHtml(item.question) : ''}</div>
                         ${(item.options && item.options.length > 0) ? `
                             <div class="text-[11px] text-slate-500 dark:text-slate-400 pl-2 border-l-2 border-slate-200 dark:border-slate-700 space-y-0.5">
-                                ${item.options.map((opt, oIdx) => `<div>${String.fromCharCode(65 + oIdx)}. ${escapeHtml(opt)}</div>`).join('')}
+                                ${item.options.map((opt, oIdx) => `<div>${String.fromCharCode(65 + oIdx)}. ${escapeHtml(opt)}${quizShowTranslationView && isEnglishText(item.question) ? trHtml(opt, 'pl-4') : ''}</div>`).join('')}
                             </div>
                         ` : ''}
                         <div class="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
                             ✓ 正確答案：${escapeHtml((item.answers || []).join(' 、 '))}
+                            ${quizShowTranslationView && isEnglishText(item.question) && (item.answers || []).some(a => getTranslation(a)) ? `<span data-translation class="block text-[11px] font-normal text-slate-400 dark:text-slate-500 mt-0.5">${escapeHtml((item.answers || []).map(a => getTranslation(a) || a).join(' 、 '))}</span>` : ''}
                         </div>
                     </div>
                 `;
@@ -1218,6 +1245,10 @@
             document.getElementById('editQuizQuestionInput').value = item.question || '';
             document.getElementById('editQuizOptionsInput').value = (item.options || []).join('\n');
             document.getElementById('editQuizAnswersInput').value = (item.answers || []).join('\n');
+            const rawTr = text => window.translationMap[trKey(text)] || '';
+            document.getElementById('editQuizQuestionTrInput').value = rawTr(item.question);
+            document.getElementById('editQuizOptionsTrInput').value = (item.options || []).map(rawTr).join('\n');
+            document.getElementById('editQuizAnswersTrInput').value = (item.answers || []).map(rawTr).join('\n');
 
             const modal = document.getElementById('editQuizQuestionModal');
             if (modal) {
@@ -1261,6 +1292,13 @@
                 window.quizBank[idx].options = options;
                 window.quizBank[idx].answers = answers.length > 0 ? answers : ['(未提供答案)'];
                 window.quizBank[idx].qType = qType;
+                const optTr = document.getElementById('editQuizOptionsTrInput').value.split('\n');
+                const ansTr = document.getElementById('editQuizAnswersTrInput').value.split('\n');
+                applyTranslationEdits([
+                    [questionText, document.getElementById('editQuizQuestionTrInput').value],
+                    ...options.map((o, i) => [o, optTr[i] || '']),
+                    ...answers.map((a, i) => [a, ansTr[i] || ''])
+                ]);
                 localStorage.setItem('independent_quiz_bank_v1', JSON.stringify(window.quizBank));
                 refreshQuizModeUI();
                 showToast('已完成測驗題目更新！', 'success');
@@ -1415,6 +1453,7 @@
                 ? '全部題庫綜合測驗'
                 : (quizSelectedSubCategory === 'ALL' ? quizSelectedCategory : `${quizSelectedCategory} - ${quizSelectedSubCategory}`)) + rangeLabel;
 
+            quizShowTranslation = false;
             activeQuizSession = {
                 id: 'rec_' + Date.now(),
                 status: 'in_progress',
@@ -1485,6 +1524,13 @@
                         <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">${activeQuizSession.scopeTitle}</h3>
                     </div>
                     <div class="flex items-center gap-2.5">
+                        <button type="button" id="quizTranslationToggleBtn" onclick="toggleQuizTranslation()" title="顯示或隱藏英文題目的中文翻譯" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 border ${
+                            quizShowTranslation
+                            ? 'bg-emerald-500 text-white border-emerald-600'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                        }">
+                            <i class="fa-solid fa-language"></i> ${quizShowTranslation ? '隱藏翻譯' : '顯示翻譯'}
+                        </button>
                         <span id="quizLiveProgressText" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
                             已作答 ${answeredCount} / ${items.length} 題
                         </span>
@@ -1530,7 +1576,7 @@
                                     ? 'bg-indigo-600 text-white'
                                     : 'bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-300 border border-slate-200 dark:border-slate-600'
                                 }">${prefix}</span>
-                                <span class="leading-relaxed">${escapeHtml(optText)}</span>
+                                <span class="leading-relaxed">${escapeHtml(optText)}${quizShowTranslation && isEnglishText(item.question) ? trHtml(optText) : ''}</span>
                             </button>
                         `;
                     }).join('') + `</div>`;
@@ -1545,7 +1591,7 @@
                             </div>
                             <span class="text-[11px] text-slate-400 dark:text-slate-500">${item.category}${item.subcategory ? ' / ' + item.subcategory : ''}</span>
                         </div>
-                        <div class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.question)}</div>
+                        <div class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.question)}${quizShowTranslation ? trHtml(item.question) : ''}</div>
                         ${answerAreaHtml}
                     </div>
                 `;
@@ -1567,6 +1613,215 @@
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;');
+        }
+
+        // ===== 英文題目中文翻譯 =====
+        // 翻譯以「原文 → 中文」對照表保存，兩個題庫與測驗紀錄共用同一份 (同一段英文只翻一次)
+        window.translationMap = (() => {
+            try { return JSON.parse(localStorage.getItem('translation_map_v1')) || {}; } catch (e) { return {}; }
+        })();
+        let quizShowTranslation = false; // 測驗作答中是否顯示翻譯 (每次開始測驗預設隱藏)
+        // 「翻譯英文題」按鈕是開關：點一下翻譯並顯示，再點一下恢復原文
+        let overviewShowTranslation = Boolean(savedUiState.overviewShowTranslation);
+        let quizShowTranslationView = Boolean(savedUiState.quizShowTranslationView); // 測驗設定頁的題目清單與成績報告
+        let isTranslating = false;
+
+        function trKey(text) {
+            return normalizeVisibleText(text);
+        }
+
+        function isEnglishText(text) {
+            const t = String(text || '');
+            return /[A-Za-z]{2,}/.test(t) && !/[一-龥]/.test(t);
+        }
+
+        function saveTranslationMap() {
+            try {
+                localStorage.setItem('translation_map_v1', JSON.stringify(window.translationMap));
+            } catch (e) {
+                console.warn('儲存翻譯失敗:', e);
+            }
+        }
+
+        // 取得可顯示的翻譯 (非英文、沒有翻譯、或翻譯與原文相同時回傳空字串)
+        function getTranslation(text) {
+            if (!isEnglishText(text)) return '';
+            const t = window.translationMap[trKey(text)];
+            if (!t) return '';
+            if (normalizeDedupText(t) === normalizeDedupText(text)) return '';
+            return t;
+        }
+
+        function trHtml(text, extraClass = '') {
+            const t = getTranslation(text);
+            return t ? `<span data-translation class="block text-[11px] font-normal font-sans text-slate-400 dark:text-slate-500 leading-snug mt-0.5 ${extraClass}">${escapeHtml(t)}</span>` : '';
+        }
+
+        // 一組答案的翻譯 (逐行小字)
+        function trListHtml(list, extraClass = '') {
+            return (list || []).map(a => trHtml(a, extraClass)).join('');
+        }
+
+        // 需要翻譯的文字：英文題目本身，以及英文題目的選項與答案
+        function collectTranslatableTexts(items) {
+            const set = new Set();
+            (items || []).forEach(q => {
+                if (!q || !isEnglishText(q.question)) return;
+                [q.question, ...(q.options || []), ...(q.answers || [])].forEach(t => {
+                    if (isEnglishText(t) && !/^\(未提供/.test(t)) set.add(trKey(t));
+                });
+            });
+            return [...set];
+        }
+
+        // 呼叫 Google 翻譯 (免費端點)，多段文字以換行合併成一次請求
+        async function googleTranslateBatch(texts) {
+            const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=' + encodeURIComponent(texts.join('\n'));
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 15000);
+            try {
+                const res = await fetch(url, { signal: controller.signal });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const out = ((data && data[0]) || []).map(seg => (seg && seg[0]) || '').join('');
+                return out.split('\n').map(x => x.trim());
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        async function translateTexts(texts, onProgress) {
+            const pending = texts.filter(t => !window.translationMap[t]);
+            const chunks = [];
+            let cur = [], len = 0;
+            pending.forEach(t => {
+                if (cur.length && (len + t.length > 1500 || cur.length >= 25)) { chunks.push(cur); cur = []; len = 0; }
+                cur.push(t);
+                len += t.length + 1;
+            });
+            if (cur.length) chunks.push(cur);
+
+            let done = 0, failed = 0;
+            for (const chunk of chunks) {
+                let results = null;
+                try { results = await googleTranslateBatch(chunk); } catch (e) { results = null; }
+                // 合併請求失敗或段數對不上時，改為逐段翻譯
+                if (!results || results.length !== chunk.length) {
+                    results = [];
+                    for (const t of chunk) {
+                        try { results.push((await googleTranslateBatch([t])).join(' ').trim()); } catch (e) { results.push(''); }
+                    }
+                }
+                chunk.forEach((t, i) => {
+                    if (results[i]) window.translationMap[t] = results[i];
+                    else failed++;
+                });
+                done += chunk.length;
+                saveTranslationMap();
+                if (onProgress) onProgress(done, pending.length);
+            }
+            return { total: pending.length, failed };
+        }
+
+        // 更新總覽翻譯按鈕的文字與樣式
+        function updateOverviewTranslateButton() {
+            const btn = document.getElementById('overviewTranslateBtn');
+            if (!btn || isTranslating) return;
+            const label = btn.querySelector('span');
+            if (label) label.textContent = overviewShowTranslation ? '恢復原文' : '翻譯英文題';
+            btn.classList.toggle('bg-emerald-500', overviewShowTranslation);
+            btn.classList.toggle('text-white', overviewShowTranslation);
+            btn.classList.toggle('bg-emerald-50', !overviewShowTranslation);
+            btn.classList.toggle('text-emerald-700', !overviewShowTranslation);
+        }
+
+        // 「翻譯英文題」開關：scope = 'overview' (目前總覽顯示的題目) | 'quiz' (目前測驗範圍)
+        //   顯示中 → 點一下恢復原文
+        //   原文中 → 補翻尚未翻譯的部分，然後顯示翻譯
+        async function translateEnglishQuestions(scope, btnId) {
+            if (isTranslating) return;
+            const isOn = scope === 'overview' ? overviewShowTranslation : quizShowTranslationView;
+            const setOn = (v) => {
+                if (scope === 'overview') overviewShowTranslation = v;
+                else quizShowTranslationView = v;
+                persistUiState();
+            };
+
+            if (isOn) {
+                setOn(false);
+                performSearch();
+                updateOverviewTranslateButton();
+                renderQuizWorkspace();
+                return;
+            }
+
+            const items = scope === 'overview'
+                ? (window.__lastOverviewList || [])
+                : (scope === 'review' ? ((activeQuizSession && activeQuizSession.items) || []) : getFilteredQuizPool());
+            const texts = collectTranslatableTexts(items);
+            if (texts.length === 0) {
+                showToast('目前範圍沒有英文題目需要翻譯', 'info');
+                return;
+            }
+            const need = texts.filter(t => !window.translationMap[t]);
+            if (need.length > 0) {
+                const btn = document.getElementById(btnId);
+                isTranslating = true;
+                if (btn) { btn.disabled = true; btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>翻譯中 0/${need.length}</span>`; }
+                try {
+                    const r = await translateTexts(texts, (d, n) => {
+                        const b = document.getElementById(btnId);
+                        if (b) b.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>翻譯中 ${d}/${n}</span>`;
+                    });
+                    if (r.failed === 0) {
+                        showToast(`翻譯完成：共翻譯 ${r.total} 段文字`, 'success');
+                    } else {
+                        showToast(`已翻譯 ${r.total - r.failed} 段，${r.failed} 段失敗（可能是網路或翻譯服務暫時限制，稍後再按一次只會補翻失敗的部分）`, 'error');
+                    }
+                } finally {
+                    isTranslating = false;
+                    const b = document.getElementById(btnId);
+                    if (b) { b.disabled = false; b.innerHTML = '<i class="fa-solid fa-language"></i> <span></span>'; }
+                }
+            }
+            setOn(true);
+            performSearch();
+            updateOverviewTranslateButton();
+            renderQuizWorkspace();
+        }
+
+        function toggleQuizTranslation() {
+            quizShowTranslation = !quizShowTranslation;
+            if (quizShowTranslation && activeQuizSession && activeQuizSession.items) {
+                const texts = collectTranslatableTexts(activeQuizSession.items);
+                if (texts.length > 0 && texts.every(t => !window.translationMap[t])) {
+                    showToast('這份測驗的英文題目尚未翻譯，請先在測驗設定按「翻譯英文題」', 'info');
+                }
+            }
+            const ws = document.getElementById('quizWorkspaceContainer');
+            const scroll = ws ? ws.scrollTop : 0;
+            renderQuizWorkspace();
+            if (ws) ws.scrollTop = scroll;
+        }
+
+        // 套用手動編輯的翻譯：[原文, 翻譯]，翻譯留空則移除
+        // 同一段英文同時出現在選項與答案時，以「有被修改」的那一欄為準
+        function applyTranslationEdits(pairs) {
+            const groups = new Map();
+            pairs.forEach(([src, tr]) => {
+                if (!isEnglishText(src)) return;
+                const key = trKey(src);
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(String(tr || '').trim());
+            });
+            groups.forEach((values, key) => {
+                const original = window.translationMap[key] || '';
+                const changed = values.find(v => v !== original);
+                const val = changed !== undefined ? changed : original;
+                if (val) window.translationMap[key] = val;
+                else delete window.translationMap[key];
+            });
+            saveTranslationMap();
         }
 
         function abortQuizSession() {
@@ -1652,9 +1907,18 @@
                             <span class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">測驗結果報告 · ${rec.timestamp}</span>
                             <h2 class="text-base font-bold text-slate-800 dark:text-slate-100 mt-0.5">${rec.scopeTitle}</h2>
                         </div>
-                        <button onclick="exitQuizReview()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-rotate-left"></i> 返回測驗設定
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="reviewTranslateBtn" onclick="translateEnglishQuestions('review', 'reviewTranslateBtn')" title="點一下翻譯英文題目與答案，再點一下恢復原文" class="px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-wait ${
+                                quizShowTranslationView
+                                ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                                : 'bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+                            }">
+                                <i class="fa-solid fa-language"></i> <span>${quizShowTranslationView ? '恢復原文' : '翻譯英文題'}</span>
+                            </button>
+                            <button onclick="exitQuizReview()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-rotate-left"></i> 返回測驗設定
+                            </button>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1702,7 +1966,7 @@
                             </div>
                             <span class="text-[11px] text-slate-400">${item.category}${item.subcategory ? ' / ' + item.subcategory : ''}</span>
                         </div>
-                        <div class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.question)}</div>
+                        <div class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.question)}${quizShowTranslationView ? trHtml(item.question) : ''}</div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
                             <div class="p-3 rounded-xl border ${
                                 item.isCorrect
@@ -1711,10 +1975,12 @@
                             }">
                                 <p class="text-[10px] font-bold opacity-75 mb-0.5">你的作答：</p>
                                 <p class="font-mono font-semibold whitespace-pre-wrap leading-relaxed">${escapeHtml(userAnsDisplay)}</p>
+                                ${quizShowTranslationView && isEnglishText(item.question) ? trListHtml(validUserAnswers) : ''}
                             </div>
                             <div class="p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200">
                                 <p class="text-[10px] font-bold opacity-75 mb-0.5">正確答案：</p>
                                 <p class="font-mono font-semibold whitespace-pre-wrap leading-relaxed">${escapeHtml(correctAnsDisplay)}</p>
+                                ${quizShowTranslationView && isEnglishText(item.question) ? trListHtml(correctAnswersList) : ''}
                             </div>
                         </div>
                     </div>
@@ -2622,7 +2888,8 @@
                 if (searchMode === 'exact') {
                     return qText === query || aText === query;
                 }
-                return qText.includes(query) || aText.includes(query);
+                const trText = overviewShowTranslation ? [q.question, ...(q.answers || [])].map(getTranslation).join(' ').toLowerCase() : '';
+                return qText.includes(query) || aText.includes(query) || (trText.trim() !== '' && trText.includes(query));
             };
 
             // displayList：{ no: 顯示題號, q: 題庫題目 (null = 考卷有但題庫找不到), htmlRaw }
@@ -2639,6 +2906,7 @@
                 displayList = list.filter(matchesQuery).map((q, i) => ({ no: i + 1, q, htmlRaw: '' }));
             }
             list = displayList.filter(s => s.q).map(s => s.q);
+            window.__lastOverviewList = list;
 
             const countText = (htmlFilterQuestions.length > 0 && missingCount > 0 && query === '')
                 ? `共 ${list.length} 題（缺 ${missingCount}）`
@@ -2698,6 +2966,7 @@
 
                         <div class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed">
                             <span class="inline-block bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 text-xs px-2 py-0.5 rounded-md font-extrabold mr-1.5">${index + 1}</span>${highlightedQuestion}
+                            ${overviewShowTranslation ? trHtml(item.question, 'ml-0.5') : ''}
                         </div>
 
                         ${item.image ? `
@@ -2719,7 +2988,7 @@
 
                                 return `
                                     <div ${clickAttrs}>
-                                        <span class="font-mono text-xs">${highlightedAns}</span>
+                                        <span class="font-mono text-xs">${highlightedAns}${overviewShowTranslation && isEnglishText(item.question) ? trHtml(ans) : ''}</span>
                                         <span class="text-[10px] bg-emerald-200/80 dark:bg-emerald-800/80 text-emerald-900 dark:text-emerald-100 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">✓ 正確答案</span>
                                     </div>
                                 `;
@@ -2783,6 +3052,9 @@
             document.getElementById('editSubCategoryInput').value = question.subcategory || '';
             document.getElementById('editQuestionInput').value = question.question || '';
             document.getElementById('editAnswersInput').value = (question.answers || []).join('\n');
+            const rawTr = text => window.translationMap[trKey(text)] || '';
+            document.getElementById('editQuestionTrInput').value = rawTr(question.question);
+            document.getElementById('editAnswersTrInput').value = (question.answers || []).map(rawTr).join('\n');
 
             const modal = document.getElementById('editQuestionModal');
             modal.classList.remove('hidden');
@@ -2819,6 +3091,11 @@
                 window.questionBank[qIndex].subcategory = subcategory;
                 window.questionBank[qIndex].question = questionText;
                 window.questionBank[qIndex].answers = answers.length > 0 ? answers : ['(未提供正確答案)'];
+                const ansTr = document.getElementById('editAnswersTrInput').value.split('\n');
+                applyTranslationEdits([
+                    [questionText, document.getElementById('editQuestionTrInput').value],
+                    ...answers.map((a, i) => [a, ansTr[i] || ''])
+                ]);
                 saveAndRefresh();
                 showToast('已完成題目更新！', 'success');
             }
@@ -3131,7 +3408,8 @@
                 quizBank: window.quizBank || [],
                 quizHistory: window.quizHistory || [],
                 quizCategoryOrder: window.quizCategoryOrder || [],
-                quizSubCategoryOrder: window.quizSubCategoryOrder || {}
+                quizSubCategoryOrder: window.quizSubCategoryOrder || {},
+                translationMap: window.translationMap || {}
             };
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportData, null, 2));
             const anchor = document.createElement('a');
@@ -3187,6 +3465,10 @@
                         if (imported.quizSubCategoryOrder && typeof imported.quizSubCategoryOrder === 'object') {
                             window.quizSubCategoryOrder = imported.quizSubCategoryOrder;
                             localStorage.setItem('quiz_sub_category_order_v1', JSON.stringify(window.quizSubCategoryOrder));
+                        }
+                        if (imported.translationMap && typeof imported.translationMap === 'object' && !Array.isArray(imported.translationMap)) {
+                            window.translationMap = imported.translationMap;
+                            saveTranslationMap();
                         }
                         saveAndRefresh();
                         refreshQuizModeUI();
@@ -3429,6 +3711,7 @@
                 const cleanPayload = sanitizeForFirebase({
                     questions: window.questionBank || [],
                     practiceNotes: notes,
+                    translations: Object.entries(window.translationMap || {}).map(([s, t]) => ({ s, t })),
                     categoryOrder: window.categoryOrder || [],
                     subCategoryOrder: window.subCategoryOrder || {},
                     quizMode: {
@@ -3539,6 +3822,12 @@
                             localStorage.setItem('practice_schedule_notes', data.practiceNotes);
                             loadPracticeNotes();
                         }
+                        if (data.translations !== undefined) {
+                            const map = {};
+                            normalizeFirebaseArray(data.translations).forEach(e => { if (e && e.s && e.t) map[e.s] = e.t; });
+                            window.translationMap = map;
+                            saveTranslationMap();
+                        }
                         if (data.categoryOrder !== undefined) {
                             window.categoryOrder = normalizeFirebaseArray(data.categoryOrder);
                             localStorage.setItem('category_order_v1', JSON.stringify(window.categoryOrder));
@@ -3607,6 +3896,8 @@
                 if (overviewView) overviewView.classList.remove('hidden');
                 if (overviewBtn) overviewBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-sky-400 text-sky-950 shadow-sm transition flex items-center gap-1.5';
                 if (quizBtn) quizBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-sky-200 hover:text-white transition flex items-center gap-1.5';
+                // 重新渲染，讓在測驗模式修改的翻譯等內容立即反映
+                if (document.getElementById('resultsContainer')) performSearch();
             }
             updateHeaderCountBadge();
             persistUiState();
@@ -4329,6 +4620,7 @@
 
             loadPracticeNotes();
             syncFilterButtonsUI();
+            updateOverviewTranslateButton();
             saveAndRefresh();
             switchSystemMode(currentSystemMode);
         });
