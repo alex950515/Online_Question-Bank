@@ -1189,7 +1189,7 @@
                                 </button>
                             </div>
                         </div>
-                        <div class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.question)}${quizShowTranslationView ? trHtml(item.question) : ''}</div>
+                        <div class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(formatQuestionDisplay(item.question))}${quizShowTranslationView ? trHtml(item.question) : ''}</div>
                         ${(item.options && item.options.length > 0) ? `
                             <div class="text-[11px] text-slate-500 dark:text-slate-400 pl-2 border-l-2 border-slate-200 dark:border-slate-700 space-y-0.5">
                                 ${item.options.map((opt, oIdx) => `<div>${String.fromCharCode(65 + oIdx)}. ${escapeHtml(opt)}${quizShowTranslationView && isEnglishText(item.question) ? trHtml(opt, 'pl-4') : ''}</div>`).join('')}
@@ -1614,7 +1614,7 @@
                             </div>
                             <span class="text-[11px] text-slate-400 dark:text-slate-500">${item.category}${item.subcategory ? ' / ' + item.subcategory : ''}</span>
                         </div>
-                        <div class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.question)}${quizShowTranslation ? trHtml(item.question, '', 'text-sm') : ''}</div>
+                        <div class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(formatQuestionDisplay(item.question))}${quizShowTranslation ? trHtml(item.question, '', 'text-sm') : ''}</div>
                         ${answerAreaHtml}
                     </div>
                 `;
@@ -2001,7 +2001,7 @@
                             </div>
                             <span class="text-[11px] text-slate-400">${item.category}${item.subcategory ? ' / ' + item.subcategory : ''}</span>
                         </div>
-                        <div class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(item.question)}${quizShowTranslationView ? trHtml(item.question, '', 'text-sm') : ''}</div>
+                        <div class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap">${escapeHtml(formatQuestionDisplay(item.question))}${quizShowTranslationView ? trHtml(item.question, '', 'text-sm') : ''}</div>
                         ${renderReviewAnswerCompare(item)}
                     </div>
                 `;
@@ -2265,7 +2265,7 @@
                 const label = ((p.querySelector('strong, b') || {}).textContent || '').replace(/\s+/g, '');
                 if (/^題目[：:]?$/.test(label)) {
                     const lines = getLines(p);
-                    current = { question: lines.join(' '), answers: [] };
+                    current = { question: lines.join('\n'), answers: [] };
                     items.push(current);
                 } else if (/^正確答案[：:]?$/.test(label) && current) {
                     current.answers = getLines(p);
@@ -3068,7 +3068,7 @@
                     </div>
                     `;
                 }
-                const highlightedQuestion = highlightText(item.question || '', query);
+                const highlightedQuestion = highlightText(formatQuestionDisplay(item.question || ''), query);
                 const isFillQuestion = detectQuestionCategoryType(item) === 'FILL';
 
                 const categoryLabel = item.subcategory 
@@ -3104,7 +3104,7 @@
                         </div>
 
                         <div data-question-text class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed ${strikeCls}">
-                            <span class="inline-block bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 text-xs px-2 py-0.5 rounded-md font-extrabold mr-1.5">${index + 1}</span>${highlightedQuestion}
+                            <span class="inline-block bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 text-xs px-2 py-0.5 rounded-md font-extrabold mr-1.5">${index + 1}</span><span class="whitespace-pre-wrap">${highlightedQuestion}</span>
                             ${overviewShowTranslation ? trHtml(item.question, 'ml-0.5') : ''}
                         </div>
 
@@ -3514,6 +3514,25 @@
         }
 
         // 關鍵字高亮標記功能
+        // 題目顯示用：已被壓成一行的「| a | b |」表格，依標題列欄數拆回多行 (只影響顯示，不改動儲存的題目)
+        function formatQuestionDisplay(text) {
+            text = String(text || '');
+            if (text.includes('\n') || (text.match(/\|/g) || []).length < 6) return text;
+            const idx = text.indexOf('|');
+            const head = text.slice(0, idx).trimEnd();
+            const cells = text.slice(idx).trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+            let n = cells.findIndex(c => c === '');
+            if (n === -1) n = cells.length;
+            if (n < 2) return text;
+            const rows = [];
+            for (let i = 0; i < cells.length; i += n) {
+                const row = cells.slice(i, i + n);
+                if (row.length < n && row.every(c => c === '')) break;
+                rows.push('| ' + row.join(' | ') + ' |');
+            }
+            return (head ? head + '\n' : '') + rows.join('\n');
+        }
+
         function highlightText(text, query) {
             if (!text) return '';
             const safeText = escapeHtml(text);
