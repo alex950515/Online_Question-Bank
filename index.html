@@ -1305,7 +1305,11 @@
 
             const options = optionsText.split('\n').map(o => o.trim()).filter(Boolean);
             const answers = answersText.split('\n').map(a => a.trim()).filter(Boolean);
-            const isFill = /\[\s*(?:__)?\d+(?:__)?\s*\]/.test(questionText) || /[\(（]\s*(?:請用小寫英文回答|Please\s+answer)/i.test(questionText) || options.length === 0;
+            const isFill = isFillQuestionText(questionText);
+            if (!isFill && options.length === 0) {
+                showToast('題目沒有 [__數字__] 填空格時視為選擇題，請至少填一個選項！', 'error');
+                return;
+            }
             const qType = isFill ? 'FILL' : (answers.length > 1 ? 'MULTI' : 'SINGLE');
 
             const idx = window.quizBank.findIndex(q => String(q.id) === String(currentEditingQuizQuestionId));
@@ -1456,7 +1460,7 @@
                     }
                 }
 
-                const blankMatches = (q.question || '').match(/\[\s*(?:__)?\d+(?:__)?\s*\]/g);
+                const blankMatches = (q.question || '').match(/\[\s*__\s*\d+\s*__\s*\]|(?<![A-Za-z0-9_\)\]])\[\s*(?:__)?\d+(?:__)?\s*\]/g);
                 const blankCount = q.qType === 'FILL'
                     ? Math.max((blankMatches ? blankMatches.length : 0), (q.answers ? q.answers.length : 1))
                     : 0;
@@ -2395,8 +2399,7 @@
             const ansList = Array.isArray(item.answers) ? item.answers : [];
             const validAnswers = ansList.filter(a => a && a.trim() !== '' && a.trim() !== '(未提供正確答案)');
 
-            const hasFillPlaceholder = /\[\s*(?:__)?\d+(?:__)?\s*\]/.test(qText) || /[\(（]\s*(?:請用小寫英文回答|Please\s+answer)/i.test(qText);
-            if (hasFillPlaceholder) {
+            if (isFillQuestionText(qText)) {
                 return 'FILL';
             }
 
@@ -4191,8 +4194,14 @@
                 if (q.answers.length === 0) q.answers = ['(未提供答案)'];
                 if (q.qType === 'FILL' && q.options.length > 0 && q.options.every(isNoOptionMarker)) q.options = [];
                 if (!['SINGLE', 'MULTI', 'FILL'].includes(q.qType)) {
-                    const isFill = /\[\s*(?:__)?\d+(?:__)?\s*\]/.test(q.question) || q.options.length === 0;
+                    const isFill = isFillQuestionText(q.question);
                     q.qType = isFill ? 'FILL' : (q.answers.length > 1 ? 'MULTI' : 'SINGLE');
+                }
+                // 填空題只看「題目」有沒有 [__n__] 填空格：題目有 → 填空；題目沒有但有選項 → 選擇題 (修正舊資料誤判)
+                if (isFillQuestionText(q.question)) {
+                    q.qType = 'FILL';
+                } else if (q.qType === 'FILL' && q.options.length > 0) {
+                    q.qType = q.answers.length > 1 ? 'MULTI' : 'SINGLE';
                 }
             });
             if (!Array.isArray(window.quizHistory)) window.quizHistory = normalizeFirebaseArray(window.quizHistory);
@@ -4645,7 +4654,9 @@
         //   測驗題庫 → 保存「題目 + 選項 + 正確答案」(沒有選項的選擇題無法作答，不加入測驗題庫)
         // 兩個題庫各自去重、各自管理，刪除互不影響
         function isFillQuestionText(text) {
-            return /\[\s*(?:__)?\s*\d+\s*(?:__)?\s*\]/.test(text) || /[\(（]\s*(?:請用小寫英文回答|Please\s+answer)/i.test(text);
+            // 只看題目本身是否有 [n] / [__n__] 填空格；選項裡的不算，也不看有沒有選項
+            // [n] 緊接在英數字或 ) ] 之後 (如 A[0]、arr[3]) 視為陣列索引，不算填空格
+            return /\[\s*__\s*\d+\s*__\s*\]|(?<![A-Za-z0-9_\)\]])\[\s*(?:__)?\s*\d+\s*(?:__)?\s*\]/.test(text || '');
         }
 
         function importQuestionText(raw, category, subcategory) {
@@ -4686,7 +4697,7 @@
                 }
 
                 // 測驗題庫：題目 + 選項 + 正確答案
-                const isFill = r.options.length === 0 && (r.noOptionMarker || isFillQuestionText(r.question));
+                const isFill = isFillQuestionText(r.question);
                 if (r.options.length === 0 && !isFill) {
                     stats.noOptions++;
                     return;
@@ -4695,7 +4706,7 @@
                     id: 'qz_' + stamp + '_' + i + '_' + Math.floor(Math.random() * 100000),
                     category,
                     subcategory,
-                    qType: isFill || isFillQuestionText(r.question) && r.options.length === 0 ? 'FILL' : (r.answers.length > 1 ? 'MULTI' : 'SINGLE'),
+                    qType: isFill ? 'FILL' : (r.answers.length > 1 ? 'MULTI' : 'SINGLE'),
                     question: r.question,
                     options: r.options,
                     answers: r.answers
