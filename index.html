@@ -2274,6 +2274,7 @@
                 }
             });
 
+            items.forEach(it => { it.question = stripQuestionLabel(it.question); });
             return items.filter(it => it.question);
         }
 
@@ -2780,6 +2781,14 @@
             subList.innerHTML = subcategories.map(s => `<option value="${s}">`).join('');
         }
 
+        // HTML 讀取時略過開頭的標籤字樣 (妖獸 N. / Beast N. / 題目 N. / Question N. / 題目： / Question:)，只留後方題目文字
+        function stripQuestionLabel(text) {
+            const re = /^\s*(?:(?:妖獸|Beast|題目|Question)\s*\d+\s*[\.．、:：]?|(?:題目|Question)\s*[:：])\s*/i;
+            let s = String(text || '');
+            for (let i = 0; i < 3 && re.test(s); i++) s = s.replace(re, '');
+            return s.trim();
+        }
+
         // 正規化題目文字以便進行 HTML 考卷與題庫比對
         function normalizeQuestionForHtmlMatch(str) {
             // 一字不漏精確比對：標點、全半形、大小寫、提示文字都必須完全相同。
@@ -2787,8 +2796,7 @@
             //   1. 開頭題號 (如「1.」「第1題」「妖獸 1.」)
             //   2. 填空格寫法 (HTML 輸入框 / [__1__] / [1] / ____ 皆視為同一個空格)
             //   3. 空白與換行 (HTML 排版會自動加入空白)
-            return String(str || '')
-                .replace(/^\s*(?:妖獸|Beast)\s*\d+\s*[\.．、:：]?\s*/i, '')
+            return stripQuestionLabel(str)
                 .replace(/^\s*(?:\d+[\.、\)](?!\d)|[\(（]\d+[\)）]|第\d+題[：:]?)\s*/, '')
                 .replace(/\[\s*(?:__)?\d+(?:__)?\s*\]/g, '\u25A1')
                 .replace(/_{2,}/g, '\u25A1')
@@ -2826,7 +2834,7 @@
                 const beastRe = /(?:妖獸|Beast)\s*\d+\s*[\.．、:：]?/i;
                 const blockText = (block.textContent || '').replace(/\s+/g, ' ').trim();
                 const isBeast = beastRe.test(rawText.slice(0, 20)) || beastRe.test(blockText.slice(0, 20));
-                rawText = rawText.replace(/^(?:妖獸|Beast)\s*\d+\s*[\.．、:：]?\s*/i, '').trim();
+                rawText = stripQuestionLabel(rawText);
                 if (!rawText) return;
 
                 const norm = normalizeQuestionForHtmlMatch(rawText);
@@ -3211,6 +3219,49 @@
             currentEditingTextQuestionId = null;
         }
 
+        // 在題庫總覽編輯題目時，連動修改測驗題庫中「同分類、同題目」的題目 (分類、題目文字、正確答案)
+        // 回傳 { count, changes[], optionsAdded }；count 為 0 代表測驗題庫沒有對應題目
+        function syncQuizFromOverviewEdit(oldQ, newQ) {
+            const result = { count: 0, changes: [], optionsAdded: 0 };
+            if (!Array.isArray(window.quizBank)) return result;
+            const n = normalizeVisibleText;
+            const matches = window.quizBank.filter(z =>
+                n(z.category) === n(oldQ.category) &&
+                n(z.subcategory) === n(oldQ.subcategory) &&
+                n(z.question) === n(oldQ.question));
+            if (matches.length === 0) return result;
+
+            const placeholder = '(未提供正確答案)';
+            const newAnswers = (newQ.answers || []).filter(a => a !== placeholder);
+            const answerKey = arr => (arr || []).map(n).filter(Boolean).sort().join('\u0001');
+            const catChanged = n(oldQ.category) !== n(newQ.category) || n(oldQ.subcategory) !== n(newQ.subcategory);
+            const textChanged = n(oldQ.question) !== n(newQ.question);
+            const ansChanged = newAnswers.length > 0 && answerKey(oldQ.answers) !== answerKey(newAnswers);
+
+            matches.forEach(z => {
+                if (catChanged) { z.category = newQ.category; z.subcategory = newQ.subcategory; }
+                if (textChanged) z.question = newQ.question;
+                if (ansChanged) {
+                    z.answers = [...newAnswers];
+                    // 新答案若不在選項中，補進選項，避免題目無法答對
+                    if (z.qType !== 'FILL') {
+                        z.options = Array.isArray(z.options) ? z.options : [];
+                        newAnswers.forEach(a => {
+                            if (!z.options.includes(a)) { z.options.push(a); result.optionsAdded++; }
+                        });
+                    }
+                }
+                if (textChanged || ansChanged) {
+                    z.qType = isFillQuestionText(z.question) ? 'FILL' : (z.answers.length > 1 ? 'MULTI' : 'SINGLE');
+                }
+            });
+            if (textChanged) result.changes.push('題目');
+            if (ansChanged) result.changes.push('答案');
+            if (catChanged) result.changes.push('分類');
+            result.count = (textChanged || ansChanged || catChanged) ? matches.length : 0;
+            return result;
+        }
+
         function saveQuestionText() {
             if (!currentEditingTextQuestionId) return;
 
@@ -3228,6 +3279,12 @@
 
             const qIndex = window.questionBank.findIndex(q => String(q.id) === String(currentEditingTextQuestionId));
             if (qIndex !== -1) {
+                const oldQ = {
+                    category: window.questionBank[qIndex].category,
+                    subcategory: window.questionBank[qIndex].subcategory,
+                    question: window.questionBank[qIndex].question,
+                    answers: [...(window.questionBank[qIndex].answers || [])]
+                };
                 window.questionBank[qIndex].category = category;
                 window.questionBank[qIndex].subcategory = subcategory;
                 window.questionBank[qIndex].question = questionText;
@@ -3238,7 +3295,14 @@
                     ...answers.map((a, i) => [a, ansTr[i] || ''])
                 ]);
                 saveAndRefresh();
-                showToast('已完成題目更新！', 'success');
+                const link = syncQuizFromOverviewEdit(oldQ, window.questionBank[qIndex]);
+                if (link.count > 0) {
+                    localStorage.setItem('independent_quiz_bank_v1', JSON.stringify(window.quizBank));
+                    if (typeof updateHeaderCountBadge === 'function') updateHeaderCountBadge();
+                    showToast(`已完成題目更新！同時連動修改測驗題庫 ${link.count} 題（${link.changes.join('、')}）` + (link.optionsAdded ? `；新答案不在原選項內，已補進選項 ${link.optionsAdded} 個` : ''), 'success', 6000);
+                } else {
+                    showToast('已完成題目更新！', 'success');
+                }
             }
 
             closeEditModal();
@@ -4130,7 +4194,7 @@
             }
         }
 
-        function showToast(message, type = 'info') {
+        function showToast(message, type = 'info', duration = 3100) {
             const container = document.getElementById('toastContainer');
             if (!container) return;
             const toast = document.createElement('div');
@@ -4147,7 +4211,7 @@
             toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border text-xs font-semibold flex items-center gap-2 animate-toast ${colorMap[type] || colorMap.info}`;
             toast.innerHTML = `<i class="fa-solid ${iconMap[type] || iconMap.info}"></i><span>${escapeHtml(message)}</span>`;
             container.appendChild(toast);
-            setTimeout(() => toast.remove(), 3100);
+            setTimeout(() => toast.remove(), duration);
         }
 
         function showConfirm(title, message, onConfirm, opts = {}) {
