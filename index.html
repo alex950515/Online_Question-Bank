@@ -2415,9 +2415,11 @@
 
         // 刪除分類及其所有題目
         function deleteCategory(cat) {
+            const gone = window.questionBank.filter(q => q.category === cat);
+            const linked = countLinkedQuizQuestions(gone);
             showConfirm(
                 '刪除母類別',
-                `確定要刪除「${cat}」母類別及其所有題目嗎？此操作無法復原。`,
+                `確定要刪除「${cat}」母類別及其所有題目嗎？此操作無法復原。` + (linked ? `測驗題庫中對應的 ${linked} 題也會一併刪除。` : ''),
                 () => {
                     window.questionBank = window.questionBank.filter(q => q.category !== cat);
                     if (selectedCategory === cat) {
@@ -2425,22 +2427,26 @@
                         selectedSubCategory = 'ALL';
                     }
                     saveAndRefresh();
-                    showToast(`已刪除母類別「${cat}」及相關題目`, 'info');
+                    const removed = removeLinkedQuizQuestions(gone);
+                    showToast(`已刪除母類別「${cat}」及相關題目` + (removed ? `；同時連動刪除測驗題庫 ${removed} 題` : ''), 'info', removed ? 6000 : 3100);
                 }
             );
         }
 
         function deleteSubCategory(parentCat, subCat) {
+            const gone = window.questionBank.filter(q => q.category === parentCat && q.subcategory === subCat);
+            const linked = countLinkedQuizQuestions(gone);
             showConfirm(
                 '刪除子類別',
-                `確定要刪除「${parentCat} ➔ ${subCat}」子類別及其所有題目嗎？此操作無法復原。`,
+                `確定要刪除「${parentCat} ➔ ${subCat}」子類別及其所有題目嗎？此操作無法復原。` + (linked ? `測驗題庫中對應的 ${linked} 題也會一併刪除。` : ''),
                 () => {
                     window.questionBank = window.questionBank.filter(q => !(q.category === parentCat && q.subcategory === subCat));
                     if (selectedSubCategory === subCat) {
                         selectedSubCategory = 'ALL';
                     }
                     saveAndRefresh();
-                    showToast(`已刪除子類別「${subCat}」及相關題目`, 'info');
+                    const removed = removeLinkedQuizQuestions(gone);
+                    showToast(`已刪除子類別「${subCat}」及相關題目` + (removed ? `；同時連動刪除測驗題庫 ${removed} 題` : ''), 'info', removed ? 6000 : 3100);
                 }
             );
         }
@@ -2728,7 +2734,8 @@
                 localStorage.setItem('category_order_v1', JSON.stringify(window.categoryOrder));
                 localStorage.setItem('sub_category_order_v1', JSON.stringify(window.subCategoryOrder));
                 saveAndRefresh();
-                showToast(`母類別已更名為「${newName}」`, 'success');
+                const linkedN = renameLinkedQuizCategory('category', null, oldName, newName);
+                showToast(`母類別已更名為「${newName}」` + (linkedN ? `；同時連動更名測驗題庫 ${linkedN} 題` : ''), 'success', linkedN ? 6000 : 3100);
             } else {
                 window.questionBank.forEach(q => {
                     if (q.category === parentCat && q.subcategory === oldName) {
@@ -2749,7 +2756,8 @@
 
                 localStorage.setItem('sub_category_order_v1', JSON.stringify(window.subCategoryOrder));
                 saveAndRefresh();
-                showToast(`子類別已更名為「${newName}」`, 'success');
+                const linkedN = renameLinkedQuizCategory('subcategory', parentCat, oldName, newName);
+                showToast(`子類別已更名為「${newName}」` + (linkedN ? `；同時連動更名測驗題庫 ${linkedN} 題` : ''), 'success', linkedN ? 6000 : 3100);
             }
 
             closeRenameModal();
@@ -3219,16 +3227,108 @@
             currentEditingTextQuestionId = null;
         }
 
+        // ===== 題庫總覽 → 測驗題庫 連動 (刪除、類別改名、去重) =====
+        function quizLinkKey(q) {
+            return [normalizeVisibleText(q.category), normalizeVisibleText(q.subcategory), normalizeVisibleText(q.question)].join('\u0002');
+        }
+
+        function persistQuizLinked() {
+            localStorage.setItem('independent_quiz_bank_v1', JSON.stringify(window.quizBank));
+            localStorage.setItem('quiz_category_order_v1', JSON.stringify(window.quizCategoryOrder || []));
+            localStorage.setItem('quiz_sub_category_order_v1', JSON.stringify(window.quizSubCategoryOrder || {}));
+            persistUiState();
+            if (typeof refreshQuizModeUI === 'function') refreshQuizModeUI();
+            if (typeof updateHeaderCountBadge === 'function') updateHeaderCountBadge();
+        }
+
+        // 測驗題庫中與這些總覽題目 (同母／子類別＋同題目文字) 對應的題數
+        function countLinkedQuizQuestions(overviewQs) {
+            const keys = new Set(overviewQs.map(quizLinkKey));
+            return (window.quizBank || []).filter(z => keys.has(quizLinkKey(z))).length;
+        }
+
+        // 連動刪除測驗題庫中對應的題目，回傳刪除題數
+        function removeLinkedQuizQuestions(overviewQs) {
+            const keys = new Set(overviewQs.map(quizLinkKey));
+            const before = (window.quizBank || []).length;
+            window.quizBank = (window.quizBank || []).filter(z => !keys.has(quizLinkKey(z)));
+            const removed = before - window.quizBank.length;
+            if (removed > 0) {
+                if (quizSelectedCategory !== 'ALL' && !window.quizBank.some(z => z.category === quizSelectedCategory)) {
+                    quizSelectedCategory = 'ALL';
+                    quizSelectedSubCategory = 'ALL';
+                } else if (quizSelectedSubCategory !== 'ALL' && !window.quizBank.some(z => z.category === quizSelectedCategory && z.subcategory === quizSelectedSubCategory)) {
+                    quizSelectedSubCategory = 'ALL';
+                }
+                persistQuizLinked();
+            }
+            return removed;
+        }
+
+        // 連動更名測驗題庫的母／子類別，回傳受影響題數
+        function renameLinkedQuizCategory(type, parentCat, oldName, newName) {
+            let count = 0;
+            (window.quizBank || []).forEach(z => {
+                if (type === 'category') {
+                    if (z.category === oldName) { z.category = newName; count++; }
+                } else if (z.category === parentCat && z.subcategory === oldName) {
+                    z.subcategory = newName; count++;
+                }
+            });
+            if (count === 0) return 0;
+            if (type === 'category') {
+                const idx = window.quizCategoryOrder.indexOf(oldName);
+                if (idx !== -1) {
+                    if (window.quizCategoryOrder.includes(newName)) window.quizCategoryOrder.splice(idx, 1);
+                    else window.quizCategoryOrder[idx] = newName;
+                }
+                if (window.quizSubCategoryOrder[oldName]) {
+                    window.quizSubCategoryOrder[newName] = [...new Set([...(window.quizSubCategoryOrder[newName] || []), ...window.quizSubCategoryOrder[oldName]])];
+                    delete window.quizSubCategoryOrder[oldName];
+                }
+                if (quizSelectedCategory === oldName) quizSelectedCategory = newName;
+            } else {
+                const arr = window.quizSubCategoryOrder[parentCat];
+                if (arr) {
+                    const sIdx = arr.indexOf(oldName);
+                    if (sIdx !== -1) {
+                        if (arr.includes(newName)) arr.splice(sIdx, 1);
+                        else arr[sIdx] = newName;
+                    }
+                }
+                if (quizSelectedCategory === parentCat && quizSelectedSubCategory === oldName) quizSelectedSubCategory = newName;
+            }
+            persistQuizLinked();
+            return count;
+        }
+
+        // 連動測驗題庫去重 (規則同測驗模式的「去重」)，回傳移除題數
+        function dedupeQuizLinked() {
+            sanitizeQuizBank();
+            const seen = new Set();
+            const before = window.quizBank.length;
+            window.quizBank = window.quizBank.filter(q => {
+                const key = getQuizDedupKey(q);
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+            const removed = before - window.quizBank.length;
+            if (removed > 0) persistQuizLinked();
+            return removed;
+        }
+
         // 在題庫總覽編輯題目時，連動修改測驗題庫中「同分類、同題目」的題目 (分類、題目文字、正確答案)
         // 回傳 { count, changes[], optionsAdded }；count 為 0 代表測驗題庫沒有對應題目
         function syncQuizFromOverviewEdit(oldQ, newQ) {
-            const result = { count: 0, changes: [], optionsAdded: 0 };
+            const result = { count: 0, changes: [], optionsAdded: 0, optionsRenamed: 0, matched: 0 };
             if (!Array.isArray(window.quizBank)) return result;
             const n = normalizeVisibleText;
             const matches = window.quizBank.filter(z =>
                 n(z.category) === n(oldQ.category) &&
                 n(z.subcategory) === n(oldQ.subcategory) &&
                 n(z.question) === n(oldQ.question));
+            result.matched = matches.length;
             if (matches.length === 0) return result;
 
             const placeholder = '(未提供正確答案)';
@@ -3243,11 +3343,15 @@
                 if (textChanged) z.question = newQ.question;
                 if (ansChanged) {
                     z.answers = [...newAnswers];
-                    // 新答案若不在選項中，補進選項，避免題目無法答對
                     if (z.qType !== 'FILL') {
                         z.options = Array.isArray(z.options) ? z.options : [];
-                        newAnswers.forEach(a => {
-                            if (!z.options.includes(a)) { z.options.push(a); result.optionsAdded++; }
+                        const oldAnswers = (oldQ.answers || []).filter(a => a !== placeholder);
+                        newAnswers.forEach((a, i) => {
+                            if (z.options.includes(a)) return;
+                            // 第 i 個答案被改了文字：把原本那個選項就地改成新文字 (不是新增選項)
+                            const oldIdx = i < oldAnswers.length ? z.options.findIndex(o => n(o) === n(oldAnswers[i])) : -1;
+                            if (oldIdx !== -1) { z.options[oldIdx] = a; result.optionsRenamed++; }
+                            else { z.options.push(a); result.optionsAdded++; }   // 真正新增的答案才補進選項，避免題目無法答對
                         });
                     }
                 }
@@ -3299,7 +3403,9 @@
                 if (link.count > 0) {
                     localStorage.setItem('independent_quiz_bank_v1', JSON.stringify(window.quizBank));
                     if (typeof updateHeaderCountBadge === 'function') updateHeaderCountBadge();
-                    showToast(`已完成題目更新！同時連動修改測驗題庫 ${link.count} 題（${link.changes.join('、')}）` + (link.optionsAdded ? `；新答案不在原選項內，已補進選項 ${link.optionsAdded} 個` : ''), 'success', 6000);
+                    showToast(`已完成題目更新！同時連動修改測驗題庫 ${link.count} 題（${link.changes.join('、')}）` + (link.optionsRenamed ? `；選項內容已同步修改 ${link.optionsRenamed} 個` : '') + (link.optionsAdded ? `；新答案不在原選項內，已補進選項 ${link.optionsAdded} 個` : ''), 'success', 6000);
+                } else if (link.matched === 0) {
+                    showToast('已完成題目更新！（測驗題庫找不到同分類、同題目文字的題目，未連動）', 'success', 5000);
                 } else {
                     showToast('已完成題目更新！', 'success');
                 }
@@ -3494,13 +3600,16 @@
 
         // 刪除單題
         function deleteQuestion(id) {
+            const target = window.questionBank.find(q => String(q.id) === String(id));
+            const linked = target ? countLinkedQuizQuestions([target]) : 0;
             showConfirm(
                 '刪除題目',
-                '確定要刪除這道題目嗎？此操作無法復原。',
+                '確定要刪除這道題目嗎？此操作無法復原。' + (linked ? `測驗題庫中對應的 ${linked} 題也會一併刪除。` : ''),
                 () => {
                     window.questionBank = window.questionBank.filter(q => String(q.id) !== String(id));
                     saveAndRefresh();
-                    showToast('題目已刪除！', 'info');
+                    const removed = target ? removeLinkedQuizQuestions([target]) : 0;
+                    showToast('題目已刪除！' + (removed ? `同時連動刪除測驗題庫 ${removed} 題` : ''), 'info', removed ? 6000 : 3100);
                 }
             );
         }
@@ -3570,12 +3679,15 @@
             const removedCount = initialCount - window.questionBank.length;
 
             saveAndRefresh();
+            const quizRemoved = dedupeQuizLinked();
+            const quizNote = quizRemoved > 0 ? `；同時連動測驗題庫去重，移除 ${quizRemoved} 題` : '';
             const crossUnit = countCrossUnitDuplicates(window.questionBank, getQuestionDedupKey);
             const crossNote = crossUnit > 0 ? `；另有 ${crossUnit} 題與其他類別的題目內容相同（不同類別不視為重複，未刪除）` : '';
+            const dur = quizRemoved > 0 ? 6000 : 3100;
             if (removedCount > 0) {
-                showToast(`重複題目清理完畢，共移除 ${removedCount} 題${crossNote}`, 'success');
+                showToast(`重複題目清理完畢，共移除 ${removedCount} 題${quizNote}${crossNote}`, 'success', dur);
             } else {
-                showToast(`未發現重複題目${crossNote}`, 'info');
+                showToast(`未發現重複題目${quizNote}${crossNote}`, 'info', dur);
             }
         }
 
