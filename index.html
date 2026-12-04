@@ -3010,7 +3010,10 @@
                 const matchSub = selectedSubCategory === 'ALL' || q.subcategory === selectedSubCategory;
                 
                 let matchLang = true;
-                if (selectedLanguage === 'ZH') {
+                // 套用 HTML 考卷篩選時，題目範圍以考卷為準，不再用語言篩選擋題 (程式碼題的題目全是英文，會被「中文」篩選誤擋)
+                if (htmlFilterQuestions.length > 0) {
+                    matchLang = true;
+                } else if (selectedLanguage === 'ZH') {
                     matchLang = isChineseQuestion(q.question);
                 } else if (selectedLanguage === 'EN') {
                     matchLang = !isChineseQuestion(q.question);
