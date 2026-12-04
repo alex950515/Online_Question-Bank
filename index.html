@@ -4709,13 +4709,12 @@
         }
 
         // 測驗題庫文字解析 (逐行狀態機，不再以「空行」切題)
-        // 新題開始：「題目：」或題號 (1. / (1) / 第1題)；空行不再切題
+        // 新題只由「題目：」開始；空行、題號、章節標題都不會切題
         // 沒有答案的段落 (例如章節標題「第一章 單選題」) 不會被當成題目
         function parseQuizBankText(raw) {
             const optionRe = /^(?:[\(（]\s*([A-Ha-h])\s*[\)）]|([A-Ha-h])\s*[\.．、\)）:：])\s*/;
             const numberRe = /^(?:\d+\s*[\.．、\)）](?!\d)|[\(（]\d+[\)）]|第\d+題[：:]?)\s*/;
             const ansRe = /^(?:正確答案|答案|答)\s*[：:]\s*/;
-            const sectionHeadingRe = /^(?:[一二三四五六七八九十百]+\s*[、．.]|第\s*[一二三四五六七八九十百\d]+\s*[章節篇部分單元])/;
             const results = [];
             let skipped = [];
             let cur = null;
@@ -4766,11 +4765,9 @@
                     mode = 'YOUR';
                     return;
                 }
-                // 成績單的「得分」：該題結束，同一行若還有文字則為下一題
+                // 成績單的「得分」：該題結束，之後的文字一律忽略，直到下一個「題目：」
                 if (/^得分[：:]/.test(line)) {
-                    const rest = line.replace(/^得分[：:]\s*/, '').replace(/^\d+(?:\.\d+)?\s*(?:\/\s*\d+(?:\.\d+)?)?\s*(?:分)?/, '').trim();
                     if (cur) mode = 'SCORE';
-                    if (rest) { start(); cur.q.push(rest); }
                     return;
                 }
                 if (ansRe.test(line)) {
@@ -4781,19 +4778,9 @@
                     return;
                 }
                 if (mode === 'YOUR') return;
-                if (mode === 'SCORE') {
-                    start();
-                    cur.q.push(line);
-                    return;
-                }
+                if (mode === 'SCORE') return;
                 if (mode === 'ANS') {
-                    // 答案之後遇到題號、或章節標題 (一、單選題／第2章…) 才結束這題；其他行都算答案
-                    if (numberRe.test(line) || sectionHeadingRe.test(line)) {
-                        start();
-                        cur.q.push(line);
-                    } else {
-                        cur.ans.push(line);
-                    }
+                    cur.ans.push(line);   // 答案行一直累積，直到下一個「題目：」
                     return;
                 }
                 if (!cur) start();
@@ -4804,17 +4791,8 @@
                 }
                 if (mode === 'OPT') {
                     if (isNoOptionMarker(line)) return;
-                    if (numberRe.test(line)) {
-                        start();
-                        cur.q.push(line);
-                    } else {
-                        cur.opts.push(line);
-                    }
+                    cur.opts.push(line);
                     return;
-                }
-                // mode === 'Q'：題號出現代表新題 (前面累積的文字若無答案會被略過，例如章節標題)
-                if (numberRe.test(line) && cur.q.length > 0) {
-                    start();
                 }
                 cur.q.push(line);
             });
