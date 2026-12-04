@@ -2861,10 +2861,16 @@
                 const norm = normalizeQuestionForHtmlMatch(rawText);
                 if (!norm) return;
 
+                // 考卷上的選項文字 (去掉開頭 A. B. 並去空白)，用來在題目相同時分辨是哪一題
+                const optionNorms = [...block.querySelectorAll('.options label')]
+                    .map(l => normalizeOptionForHtmlMatch(l.textContent))
+                    .filter(Boolean);
+
                 extracted.push({
                     index: idx + 1,
                     raw: rawText,
                     norm,
+                    optionNorms,
                     isBeast
                 });
             });
@@ -2943,20 +2949,51 @@
 
         // 以 HTML 考卷為主軸，逐題 (第 1 題、第 2 題…) 找出題庫中最相符的一題，
         // 讓篩選結果的第 N 題 = 考卷的第 N 題；考卷有但題庫找不到的題目以 q = null 保留位置
+        function normalizeOptionForHtmlMatch(str) {
+            return String(str || '').replace(/^\s*[A-Za-z]\s*[\.．、\)）]\s*/, '').replace(/\s+/g, '');
+        }
+
+        // 題目相同時，用選項與正確答案分辨：
+        //   +4 該題所有正確答案都出現在考卷選項中；+4 測驗題庫對應題的選項與考卷選項完全相同
+        function scoreHtmlOptionMatch(hq, q) {
+            const opts = hq.optionNorms || [];
+            if (opts.length === 0) return 0;
+            const optSet = new Set(opts);
+            const answers = (q.answers || []).filter(a => a && a.trim() !== '' && a.trim() !== '(未提供正確答案)')
+                .map(normalizeOptionForHtmlMatch);
+            let score = 0;
+            if (answers.length > 0 && answers.every(a => optSet.has(a))) score += 4;
+            const key = quizLinkKey(q);
+            const ansKey = answers.slice().sort().join('\u0001');
+            const same = (window.quizBank || []).some(z => {
+                if (quizLinkKey(z) !== key) return false;
+                const za = (z.answers || []).map(normalizeOptionForHtmlMatch).sort().join('\u0001');
+                if (za !== ansKey) return false;
+                const zo = (z.options || []).map(normalizeOptionForHtmlMatch);
+                return zo.length === opts.length && zo.every(o => optSet.has(o));
+            });
+            if (same) score += 4;
+            return score;
+        }
+
+        // 以 HTML 考卷為主軸，逐題 (第 1 題、第 2 題…) 找出題庫中最相符的一題，
+        // 讓篩選結果的第 N 題 = 考卷的第 N 題；考卷有但題庫找不到的題目以 q = null 保留位置
+        // 多題題目相同時：比對選項與正確答案，並盡量不讓兩個考卷題重複對到同一題庫題
         function buildHtmlAlignedSlots(pool) {
             const poolNorms = pool.map(q => normalizeQuestionForHtmlMatch(q.question));
+            const used = new Set();
             return htmlFilterQuestions.map((hq, i) => {
-                let bestQ = null;
-                let bestScore = 0;
+                let best = -1, bestScore = -1, bestUsed = true;
                 for (let k = 0; k < pool.length; k++) {
-                    const score = scoreHtmlMatch(hq.norm, poolNorms[k]);
-                    if (score > bestScore) {
-                        bestScore = score;
-                        bestQ = pool[k];
-                        if (score === 2) break;
+                    if (scoreHtmlMatch(hq.norm, poolNorms[k]) !== 2) continue;
+                    const score = scoreHtmlOptionMatch(hq, pool[k]);
+                    const isUsed = used.has(k);
+                    if (score > bestScore || (score === bestScore && bestUsed && !isUsed)) {
+                        best = k; bestScore = score; bestUsed = isUsed;
                     }
                 }
-                return { no: i + 1, q: bestQ, htmlRaw: hq.raw };
+                if (best >= 0) used.add(best);
+                return { no: i + 1, q: best >= 0 ? pool[best] : null, htmlRaw: hq.raw };
             });
         }
 
