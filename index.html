@@ -4709,17 +4709,17 @@
         }
 
         // 測驗題庫文字解析 (逐行狀態機，不再以「空行」切題)
-        // 新題開始：「題目：」、題號 (1. / (1) / 第1題)、或「答案之後隔一空行的新內容」
+        // 新題開始：「題目：」或題號 (1. / (1) / 第1題)；空行不再切題
         // 沒有答案的段落 (例如章節標題「第一章 單選題」) 不會被當成題目
         function parseQuizBankText(raw) {
             const optionRe = /^(?:[\(（]\s*([A-Ha-h])\s*[\)）]|([A-Ha-h])\s*[\.．、\)）:：])\s*/;
             const numberRe = /^(?:\d+\s*[\.．、\)）](?!\d)|[\(（]\d+[\)）]|第\d+題[：:]?)\s*/;
             const ansRe = /^(?:正確答案|答案|答)\s*[：:]\s*/;
+            const sectionHeadingRe = /^(?:[一二三四五六七八九十百]+\s*[、．.]|第\s*[一二三四五六七八九十百\d]+\s*[章節篇部分單元])/;
             const results = [];
             let skipped = [];
             let cur = null;
             let mode = 'Q';
-            let blankAfterAns = false;
 
             // 成績單格式常見同一行混排 (例：「得分：5/5題目：…」)，先把標記拆成獨立行
             raw = String(raw || '')
@@ -4741,14 +4741,11 @@
                 }
                 cur = null;
             };
-            const start = () => { finish(); cur = { q: [], opts: [], ans: [], noOpt: false }; mode = 'Q'; blankAfterAns = false; };
+            const start = () => { finish(); cur = { q: [], opts: [], ans: [], noOpt: false }; mode = 'Q'; };
 
             raw.split(/\r?\n/).forEach(rawLine => {
                 const line = rawLine.trim();
-                if (!line) {
-                    if (cur && mode === 'ANS') blankAfterAns = true;
-                    return;
-                }
+                if (!line) return;   // 空行一律忽略：新題只由「題目：」或題號開始，不再用「空一行」切題
                 if (/^題目[：:]/.test(line)) {
                     start();
                     const rest = line.replace(/^題目[：:]\s*/, '').trim();
@@ -4779,7 +4776,6 @@
                 if (ansRe.test(line)) {
                     if (!cur) start();
                     mode = 'ANS';
-                    blankAfterAns = false;
                     const rest = line.replace(ansRe, '').trim();
                     if (rest) cur.ans.push(rest);
                     return;
@@ -4791,7 +4787,8 @@
                     return;
                 }
                 if (mode === 'ANS') {
-                    if (blankAfterAns || numberRe.test(line)) {
+                    // 答案之後遇到題號、或章節標題 (一、單選題／第2章…) 才結束這題；其他行都算答案
+                    if (numberRe.test(line) || sectionHeadingRe.test(line)) {
                         start();
                         cur.q.push(line);
                     } else {
