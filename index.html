@@ -2832,12 +2832,25 @@
                 const targetEl = innerQ || outerQ;
                 if (!targetEl) return;
 
-                const clone = targetEl.cloneNode(true);
-                clone.querySelectorAll('input.text-answer, input[type="text"]').forEach(inp => {
-                    inp.replaceWith(' [__1__] ');
-                });
+                // 題目有時分成兩段：.question-text 只有開頭一句，後面的資料表／程式碼 (<pre>、<table>、<p>…)
+                // 放在它旁邊、.options 之前，這些也屬於題目，要一起讀 (略過隱藏節點)
+                const parts = [targetEl];
+                if (!innerQ) {
+                    for (let sib = targetEl.nextElementSibling; sib; sib = sib.nextElementSibling) {
+                        if (sib.matches('.options') || sib.querySelector('.options')) break;
+                        if (sib.getAttribute('aria-hidden') === 'true' || /display\s*:\s*none/i.test(sib.getAttribute('style') || '')) continue;
+                        parts.push(sib);
+                    }
+                }
+                const textOfPart = el => {
+                    const c = el.cloneNode(true);
+                    c.querySelectorAll('input.text-answer, input[type="text"]').forEach(inp => {
+                        inp.replaceWith(' [__1__] ');
+                    });
+                    return c.textContent || '';
+                };
 
-                let rawText = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+                let rawText = parts.map(textOfPart).join(' ').replace(/\s+/g, ' ').trim();
                 // 是否為「妖獸 N.」或「Beast N.」題目 (標籤可能在題目文字內，或在題目區塊的其他元素中)
                 const beastRe = /(?:妖獸|Beast)\s*\d+\s*[\.．、:：]?/i;
                 const blockText = (block.textContent || '').replace(/\s+/g, ' ').trim();
