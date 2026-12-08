@@ -88,6 +88,26 @@
             color: #fef08a;
         }
 
+        /* 開關按鈕 (翻譯英文、刪除線)：開／關顏色固定，不隨滑鼠停留或載入狀態變淡 */
+        .tgl { transition: none; }
+        .tgl:disabled { opacity: 1; cursor: wait; }
+        .tgl-green { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .tgl-green:hover { background: #d1fae5; }
+        .tgl-green.is-on, .tgl-green.is-on:hover { background: #10b981; color: #fff; border-color: #059669; }
+        .tgl-green.is-on:hover { background: #059669; }
+        .dark .tgl-green { background: rgba(2, 44, 34, 0.7); color: #6ee7b7; border-color: rgba(6, 95, 70, 0.6); }
+        .dark .tgl-green:hover { background: rgba(6, 78, 59, 0.7); }
+        .dark .tgl-green.is-on { background: #10b981; color: #fff; border-color: #059669; }
+        .dark .tgl-green.is-on:hover { background: #059669; }
+        .tgl-rose { background: #f8fafc; color: #475569; border-color: #e2e8f0; }
+        .tgl-rose:hover { background: #fff1f2; color: #e11d48; }
+        .tgl-rose.is-on, .tgl-rose.is-on:hover { background: #f43f5e; color: #fff; border-color: #e11d48; }
+        .tgl-rose.is-on:hover { background: #e11d48; }
+        .dark .tgl-rose { background: #1e293b; color: #cbd5e1; border-color: #334155; }
+        .dark .tgl-rose:hover { background: rgba(76, 5, 25, 0.4); color: #fb7185; }
+        .dark .tgl-rose.is-on { background: #f43f5e; color: #fff; border-color: #e11d48; }
+        .dark .tgl-rose.is-on:hover { background: #e11d48; }
+
         @keyframes modalSlideIn {
             from { opacity: 0; transform: scale(0.96) translateY(10px); }
             to { opacity: 1; transform: scale(1) translateY(0); }
@@ -391,7 +411,7 @@
                             </div>
 
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <button type="button" id="overviewTranslateBtn" onclick="translateEnglishQuestions('overview', 'overviewTranslateBtn')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-semibold transition shrink-0 disabled:opacity-60 disabled:cursor-wait" title="點一下翻譯英文題目（含答案），再點一下恢復原文">
+                                <button type="button" id="overviewTranslateBtn" onclick="translateEnglishQuestions('overview', 'overviewTranslateBtn')" class="tgl tgl-green inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold shrink-0" title="點一下翻譯英文題目（含答案），再點一下恢復原文">
                                     <i class="fa-solid fa-language"></i> <span>翻譯英文</span>
                                 </button>
                                 <div class="max-lg:hidden lg:contents">
@@ -1004,11 +1024,7 @@
                                 <i class="fa-solid ${isManagingQuizQuestions ? 'fa-check' : 'fa-list-check'}"></i>
                                 <span>${isManagingQuizQuestions ? '完成題目管理' : '管理範圍內題目'}</span>
                             </button>
-                            <button type="button" id="quizTranslateBtn" onclick="translateEnglishQuestions('quiz', 'quizTranslateBtn')" title="點一下翻譯範圍內的英文題目、選項與答案，再點一下恢復原文" class="px-3 py-1 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-wait ${
-                                quizShowTranslationView
-                                ? 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                                : 'bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
-                            }">
+                            <button type="button" id="quizTranslateBtn" onclick="translateEnglishQuestions('quiz', 'quizTranslateBtn')" title="點一下翻譯範圍內的英文題目、選項與答案，再點一下恢復原文" class="tgl tgl-green px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${quizShowTranslationView ? 'is-on' : ''}"
                                 <i class="fa-solid fa-language"></i>
                                 <span>翻譯英文</span>
                             </button>
@@ -1754,11 +1770,7 @@
             if (!btn || isTranslating) return;
             const label = btn.querySelector('span');
             if (label) label.textContent = '翻譯英文'; // 文字不變，只用顏色表示開關狀態
-            // 開啟與關閉用兩組互斥的 class，避免 hover／深色模式的底色蓋掉實心綠
-            const base = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition shrink-0 disabled:opacity-60 disabled:cursor-wait';
-            btn.className = base + (overviewShowTranslation
-                ? ' bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600'
-                : ' bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60');
+            btn.classList.toggle('is-on', !!overviewShowTranslation);
         }
 
         // 「翻譯英文」開關：scope = 'overview' (目前總覽顯示的題目) | 'quiz' (目前測驗範圍)
@@ -1942,11 +1954,7 @@
                                 <i class="fa-solid ${quizReviewWrongOnly ? 'fa-list' : 'fa-filter'}"></i>
                                 <span>${quizReviewWrongOnly ? '顯示全部題目' : `只看錯題 (${rec.wrongCount})`}</span>
                             </button>
-                            <button type="button" id="reviewTranslateBtn" onclick="translateEnglishQuestions('review', 'reviewTranslateBtn')" title="點一下翻譯英文題目與答案，再點一下恢復原文" class="px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-wait ${
-                                quizShowTranslationView
-                                ? 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                                : 'bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
-                            }">
+                            <button type="button" id="reviewTranslateBtn" onclick="translateEnglishQuestions('review', 'reviewTranslateBtn')" title="點一下翻譯英文題目與答案，再點一下恢復原文" class="tgl tgl-green px-3 py-2 rounded-xl text-xs font-semibold border flex items-center gap-1.5 ${quizShowTranslationView ? 'is-on' : ''}"
                                 <i class="fa-solid fa-language"></i> <span>翻譯英文</span>
                             </button>
                             <button onclick="exitQuizReview()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-1.5">
@@ -3157,11 +3165,7 @@
                                 <span class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-lg font-semibold text-[11px] border border-slate-200/50 dark:border-slate-700">${categoryLabel}</span>
                             </div>
                             <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="toggleQuestionStrike('${item.id}')" title="${isStruck ? '取消刪除線' : '加上刪除線（標記已作答，不再計入剩餘題數）'}" class="text-[11px] font-semibold flex items-center gap-1 transition px-2.5 py-1 rounded-lg border ${
-                                    isStruck
-                                    ? 'bg-rose-500 text-white border-rose-600 hover:bg-rose-600'
-                                    : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 border-slate-200/80 dark:border-slate-700'
-                                }">
+                                <button type="button" onclick="toggleQuestionStrike('${item.id}')" title="${isStruck ? '取消刪除線' : '加上刪除線（標記已作答，不再計入剩餘題數）'}" class="tgl tgl-rose text-[11px] font-semibold flex items-center gap-1 px-2.5 py-1 rounded-lg border ${isStruck ? 'is-on' : ''}"
                                     <i class="fa-solid fa-strikethrough"></i> 刪除線
                                 </button>
                                 <span class="max-lg:hidden lg:contents"><button onclick="openEditModal('${item.id}')" class="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 text-[11px] font-semibold flex items-center gap-1 transition bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 px-2.5 py-1 rounded-lg border border-amber-200/60 dark:border-amber-800/50">
