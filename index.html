@@ -392,7 +392,7 @@
 
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <button type="button" id="overviewTranslateBtn" onclick="translateEnglishQuestions('overview', 'overviewTranslateBtn')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-semibold transition shrink-0 disabled:opacity-60 disabled:cursor-wait" title="點一下翻譯英文題目（含答案），再點一下恢復原文">
-                                    <i class="fa-solid fa-language"></i> <span>翻譯英文題</span>
+                                    <i class="fa-solid fa-language"></i> <span>翻譯英文</span>
                                 </button>
                                 <div class="max-lg:hidden lg:contents">
                                 <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 text-[11px] font-semibold cursor-pointer transition shrink-0" title="讀取 HTML 篩選題目">
@@ -1006,11 +1006,11 @@
                             </button>
                             <button type="button" id="quizTranslateBtn" onclick="translateEnglishQuestions('quiz', 'quizTranslateBtn')" title="點一下翻譯範圍內的英文題目、選項與答案，再點一下恢復原文" class="px-3 py-1 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-wait ${
                                 quizShowTranslationView
-                                ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                                ? 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600 shadow-sm'
                                 : 'bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                             }">
                                 <i class="fa-solid fa-language"></i>
-                                <span>${quizShowTranslationView ? '恢復原文' : '翻譯英文題'}</span>
+                                <span>翻譯英文</span>
                             </button>
                             <span class="text-xs font-bold px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/50">
                                 範圍內共 ${pool.length} 題
@@ -1646,7 +1646,7 @@
             try { return JSON.parse(localStorage.getItem('translation_map_v1')) || {}; } catch (e) { return {}; }
         })();
         let quizShowTranslation = false; // 測驗作答中是否顯示翻譯 (每次開始測驗預設隱藏)
-        // 「翻譯英文題」按鈕是開關：點一下翻譯並顯示，再點一下恢復原文
+        // 「翻譯英文」按鈕是開關：點一下翻譯並顯示，再點一下恢復原文
         let overviewShowTranslation = Boolean(savedUiState.overviewShowTranslation);
         let quizShowTranslationView = Boolean(savedUiState.quizShowTranslationView); // 測驗設定頁的題目清單與成績報告
         let isTranslating = false;
@@ -1753,14 +1753,15 @@
             const btn = document.getElementById('overviewTranslateBtn');
             if (!btn || isTranslating) return;
             const label = btn.querySelector('span');
-            if (label) label.textContent = overviewShowTranslation ? '恢復原文' : '翻譯英文題';
-            btn.classList.toggle('bg-emerald-500', overviewShowTranslation);
-            btn.classList.toggle('text-white', overviewShowTranslation);
-            btn.classList.toggle('bg-emerald-50', !overviewShowTranslation);
-            btn.classList.toggle('text-emerald-700', !overviewShowTranslation);
+            if (label) label.textContent = '翻譯英文'; // 文字不變，只用顏色表示開關狀態
+            // 開啟與關閉用兩組互斥的 class，避免 hover／深色模式的底色蓋掉實心綠
+            const base = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition shrink-0 disabled:opacity-60 disabled:cursor-wait';
+            btn.className = base + (overviewShowTranslation
+                ? ' bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600'
+                : ' bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60');
         }
 
-        // 「翻譯英文題」開關：scope = 'overview' (目前總覽顯示的題目) | 'quiz' (目前測驗範圍)
+        // 「翻譯英文」開關：scope = 'overview' (目前總覽顯示的題目) | 'quiz' (目前測驗範圍)
         //   顯示中 → 點一下恢復原文
         //   原文中 → 補翻尚未翻譯的部分，然後顯示翻譯
         async function translateEnglishQuestions(scope, btnId) {
@@ -1820,7 +1821,7 @@
             if (quizShowTranslation && activeQuizSession && activeQuizSession.items) {
                 const texts = collectTranslatableTexts(activeQuizSession.items);
                 if (texts.length > 0 && texts.every(t => !window.translationMap[t])) {
-                    showToast('這份測驗的英文題目尚未翻譯，請先在測驗設定按「翻譯英文題」', 'info');
+                    showToast('這份測驗的英文題目尚未翻譯，請先在測驗設定按「翻譯英文」', 'info');
                 }
             }
             const ws = document.getElementById('quizWorkspaceContainer');
@@ -1943,10 +1944,10 @@
                             </button>
                             <button type="button" id="reviewTranslateBtn" onclick="translateEnglishQuestions('review', 'reviewTranslateBtn')" title="點一下翻譯英文題目與答案，再點一下恢復原文" class="px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 disabled:opacity-60 disabled:cursor-wait ${
                                 quizShowTranslationView
-                                ? 'bg-emerald-500 text-white border-emerald-600 shadow-sm'
+                                ? 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-600 shadow-sm'
                                 : 'bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                             }">
-                                <i class="fa-solid fa-language"></i> <span>${quizShowTranslationView ? '恢復原文' : '翻譯英文題'}</span>
+                                <i class="fa-solid fa-language"></i> <span>翻譯英文</span>
                             </button>
                             <button onclick="exitQuizReview()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center gap-1.5">
                                 <i class="fa-solid fa-rotate-left"></i> 返回測驗設定
@@ -3146,10 +3147,11 @@
                     ? `${item.category} / ${item.subcategory}` 
                     : item.category;
                 const isStruck = struckQuestionIds.has(String(item.id));
-                const strikeCls = isStruck ? 'line-through decoration-2 decoration-rose-500/70 opacity-50' : '';
+                // 刪除線只畫在題號上；整張卡片底色微灰
+                const strikeCls = isStruck ? 'line-through decoration-2 decoration-rose-500/70' : '';
 
                 return `
-                    <div data-question-card data-struck="${isStruck}" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border ${isStruck ? 'border-slate-200/60 dark:border-slate-800/60 bg-slate-50/80 dark:bg-slate-900/60' : 'border-slate-200/80 dark:border-slate-800'} shadow-sm hover:shadow-md transition-all duration-300 space-y-3.5">
+                    <div data-question-card data-struck="${isStruck}" class="p-5 rounded-2xl border ${isStruck ? 'border-slate-200/60 dark:border-slate-800/60 bg-slate-100 dark:bg-slate-800/60' : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800'} shadow-sm hover:shadow-md transition-all duration-300 space-y-3.5">
                         <div class="flex justify-between items-center text-xs">
                             <div class="flex gap-1.5 items-center">
                                 <span class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2.5 py-1 rounded-lg font-semibold text-[11px] border border-slate-200/50 dark:border-slate-700">${categoryLabel}</span>
@@ -3160,7 +3162,7 @@
                                     ? 'bg-rose-500 text-white border-rose-600 hover:bg-rose-600'
                                     : 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 border-slate-200/80 dark:border-slate-700'
                                 }">
-                                    <i class="fa-solid fa-strikethrough"></i> ${isStruck ? '取消刪除線' : '刪除線'}
+                                    <i class="fa-solid fa-strikethrough"></i> 刪除線
                                 </button>
                                 <span class="max-lg:hidden lg:contents"><button onclick="openEditModal('${item.id}')" class="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:hover:text-amber-300 text-[11px] font-semibold flex items-center gap-1 transition bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 px-2.5 py-1 rounded-lg border border-amber-200/60 dark:border-amber-800/50">
                                     <i class="fa-regular fa-pen-to-square"></i> 編輯
@@ -3174,8 +3176,8 @@
                             </div>
                         </div>
 
-                        <div data-question-text class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed ${strikeCls}">
-                            <span class="inline-block bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 text-xs px-2 py-0.5 rounded-md font-extrabold mr-1.5">${index + 1}</span><span class="whitespace-pre-wrap">${highlightedQuestion}</span>
+                        <div data-question-text class="text-sm font-bold text-slate-800 dark:text-slate-100 leading-relaxed">
+                            <span data-question-no class="inline-block ${strikeCls} bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 text-xs px-2 py-0.5 rounded-md font-extrabold mr-1.5">${index + 1}</span><span class="whitespace-pre-wrap">${highlightedQuestion}</span>
                             ${overviewShowTranslation ? trHtml(item.question, 'ml-0.5') : ''}
                         </div>
 
@@ -3189,7 +3191,7 @@
                             </div>
                         ` : ''}
 
-                        <div class="space-y-2 pt-1 ${strikeCls}">
+                        <div class="space-y-2 pt-1">
                             ${(item.answers || []).map((ans, aIdx) => {
                                 const highlightedAns = highlightText(ans, query);
                                 const clickAttrs = isFillQuestion 
