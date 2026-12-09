@@ -3220,6 +3220,9 @@
 
         // 搜尋比對與渲染卡片
         function performSearch() {
+            // 從測驗模式切回總覽時，要回到離開前的位置 (這次渲染專用，用完即清)
+            const restoreAnchor = overviewPendingRestore;
+            overviewPendingRestore = null;
             persistUiState();
             const searchInputEl = document.getElementById('searchInput');
             const clearBtn = document.getElementById('clearSearchBtn');
@@ -3392,8 +3395,15 @@
 
             // 分批渲染：先畫前 FIRST 張讓畫面立刻切換，其餘在後續影格分批補上 (題目很多時切換類別不會卡住)
             const FIRST = 30, CHUNK = 40;
-            container.innerHTML = displayList.slice(0, FIRST).map(renderSlot).join('');
-            let next = FIRST;
+            // 要回到離開前的位置時，先同步畫到那一題 (否則該題還沒畫出來，位置會跑掉)
+            let firstCount = FIRST;
+            if (restoreAnchor) {
+                const at = displayList.findIndex(sl => sl.q && String(sl.q.id) === String(restoreAnchor.id));
+                if (at >= 0) firstCount = Math.max(FIRST, at + 8);
+            }
+            container.innerHTML = displayList.slice(0, firstCount).map(renderSlot).join('');
+            if (restoreAnchor) applyOverviewAnchor(restoreAnchor);
+            let next = firstCount;
             const appendMore = () => {
                 if (token !== overviewRenderToken || next >= displayList.length) return;
                 const html = displayList.slice(next, next + CHUNK)
@@ -4461,8 +4471,55 @@
             }
         }
 
+        // ===== 切換模式時保留捲動位置 =====
+        // 總覽：記住「畫面最上面看到的是哪一題、離頂端多遠」，切回來時對齊到同一題。
+        //   不用像素位置：題目分批渲染、隱藏的區塊會被瀏覽器重設捲動，像素位置會跑掉。
+        // 測驗：作答中的畫面是一次畫完，直接記像素位置。
+        let overviewPendingRestore = null;
+        let savedOverviewAnchor = null;
+        let savedQuizScroll = { top: 0, win: 0 };
+
+        function isDesktopLayout() {
+            return typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
+        }
+
+        function captureOverviewAnchor() {
+            const c = document.getElementById('resultsContainer');
+            if (!c) return null;
+            const base = isDesktopLayout() ? c.getBoundingClientRect().top : 0;
+            for (const card of c.querySelectorAll('[data-question-card]')) {
+                const r = card.getBoundingClientRect();
+                if (r.bottom > base + 1) return { id: card.dataset.qid, offset: r.top - base };
+            }
+            return null;
+        }
+
+        function applyOverviewAnchor(anchor) {
+            const c = document.getElementById('resultsContainer');
+            if (!c || !anchor) return false;
+            const card = [...c.querySelectorAll('[data-question-card]')].find(el => el.dataset.qid === String(anchor.id));
+            if (!card) return false;
+            const desktop = isDesktopLayout();
+            const base = desktop ? c.getBoundingClientRect().top : 0;
+            const delta = card.getBoundingClientRect().top - (base + anchor.offset);
+            if (desktop) c.scrollTop += delta;
+            else window.scrollBy(0, delta);
+            return true;
+        }
+
         // ===== 系統模式切換、設定視窗、通知與初始化 =====
         function switchSystemMode(mode) {
+            const nextMode = mode === 'quiz' ? 'quiz' : 'overview';
+            // 離開前先記下目前位置 (要在畫面被隱藏之前)
+            if (nextMode !== currentSystemMode) {
+                if (currentSystemMode === 'overview') {
+                    savedOverviewAnchor = captureOverviewAnchor();
+                } else {
+                    const qc = document.getElementById('quizWorkspaceContainer');
+                    savedQuizScroll = { top: qc ? qc.scrollTop : 0, win: window.scrollY || 0 };
+                }
+            }
+            const leavingTo = nextMode !== currentSystemMode ? nextMode : null;
             currentSystemMode = mode === 'quiz' ? 'quiz' : 'overview';
             updateQuizNavVisibility();
             updateScrollTopBtn();
@@ -4480,6 +4537,11 @@
                 if (quizBtn) quizBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-sky-400 text-sky-950 shadow-sm transition flex items-center gap-1.5';
                 if (overviewBtn) overviewBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-sky-200 hover:text-white transition flex items-center gap-1.5';
                 refreshQuizModeUI();
+                if (leavingTo === 'quiz') {
+                    const qc = document.getElementById('quizWorkspaceContainer');
+                    if (qc) qc.scrollTop = savedQuizScroll.top;
+                    if (savedQuizScroll.win) window.scrollTo(0, savedQuizScroll.win);
+                }
             } else {
                 if (quizView) {
                     quizView.classList.add('hidden');
@@ -4489,6 +4551,7 @@
                 if (overviewBtn) overviewBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-sky-400 text-sky-950 shadow-sm transition flex items-center gap-1.5';
                 if (quizBtn) quizBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-sky-200 hover:text-white transition flex items-center gap-1.5';
                 // 重新渲染，讓在測驗模式修改的翻譯等內容立即反映
+                if (leavingTo === 'overview') overviewPendingRestore = savedOverviewAnchor;
                 if (document.getElementById('resultsContainer')) performSearch();
             }
             updateHeaderCountBadge();
