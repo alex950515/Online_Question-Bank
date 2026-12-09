@@ -91,6 +91,23 @@
         /* 題目卡片離開畫面時略過繪製，切換類別與捲動更順 */
         [data-question-card] { content-visibility: auto; contain-intrinsic-size: auto 260px; }
 
+        /* 測驗題號面板位置：寬螢幕時放在作答區 (max-w-6xl 置中) 右側的空白處上方；
+           螢幕不夠寬、沒有空白處時，固定在畫面右上角 */
+        #quizNavWrap { top: 5rem; right: 0.75rem; }
+        #quizNavPanel { width: 15rem; max-width: calc(100vw - 1.5rem); }
+        @media (min-width: 1500px) {
+            /* 寬度 = 右側空白處全寬 (左邊離作答區 1rem、右邊離視窗邊緣 1rem)，不留白 */
+            #quizNavWrap { left: calc(50% + 36rem + 1rem); right: 1rem; align-items: stretch; }
+            #quizNavPanel { width: auto; max-width: none; }
+            #quizNavToggle { align-self: flex-start; }
+        }
+
+        /* 測驗題號面板：未作答為淺灰、已作答為靛藍 */
+        .qnav-btn { width: 2rem; height: 2rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 700; background: #cbd5e1; color: #1e293b; }
+        .qnav-btn:hover { background: #e2e8f0; }
+        .qnav-btn.done { background: #6366f1; color: #fff; }
+        .qnav-btn.done:hover { background: #818cf8; }
+
         /* 開關按鈕 (翻譯英文、刪除線)：開／關顏色固定，不隨滑鼠停留或載入狀態變淡 */
         .tgl { transition: none; }
         .tgl:disabled { opacity: 1; cursor: wait; }
@@ -437,6 +454,9 @@
                         <!-- 右側：上方「共X題」；下方與「讀取 HTML 篩選題目」同一列：清除刪除線、剩餘X題、折疊 -->
                         <div class="flex flex-col justify-between items-end self-stretch gap-1.5 ml-auto">
                             <span id="searchResultCount" class="text-sky-900 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/60 px-2.5 py-0.5 rounded-full font-bold text-[11px] border border-sky-100 dark:border-sky-900/40">共 0 題</span>
+                            <button type="button" id="hideStruckBtn" onclick="toggleHideStruck()" title="只顯示尚未加刪除線的題目" class="tgl tgl-green inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border">
+                                <i class="fa-solid fa-filter text-[10px]"></i> 只看未刪除線
+                            </button>
                             <div class="flex items-center gap-1.5">
                                 <button type="button" id="clearStrikeBtn" onclick="clearVisibleStrikes()" class="hidden items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700 transition" title="清除目前顯示題目的刪除線">
                                     <i class="fa-solid fa-eraser text-[10px]"></i> 清除刪除線
@@ -910,6 +930,16 @@
         let quizReviewWrongOnly = Boolean(savedUiState.quizReviewWrongOnly); // 成績報告只看錯題
         let isSidePanelHidden = Boolean(savedUiState.isSidePanelHidden);     // 左側控制面板隱藏
 
+        // 填空輸入每打一個字都存檔會拖慢輸入；改為停手 0.3 秒後才存，離開頁面時補存
+        let persistUiTimer = null;
+        function persistUiStateSoon() {
+            clearTimeout(persistUiTimer);
+            persistUiTimer = setTimeout(() => { persistUiTimer = null; persistUiState(); }, 300);
+        }
+        window.addEventListener('pagehide', () => {
+            if (persistUiTimer) { clearTimeout(persistUiTimer); persistUiTimer = null; persistUiState(); }
+        });
+
         function persistUiState() {
             const searchInputEl = document.getElementById('searchInput');
             const searchModeEl = document.querySelector('input[name="searchMode"]:checked');
@@ -934,6 +964,7 @@
                 isSidePanelHidden,
                 activeQuizSession,
                 overviewShowTranslation,
+                overviewHideStruck,
                 quizShowTranslationView
             };
             try {
@@ -990,6 +1021,7 @@
         function renderQuizWorkspace() {
             const container = document.getElementById('quizWorkspaceContainer');
             if (!container) return;
+            updateQuizNavVisibility();
 
             if (activeQuizSession && activeQuizSession.status === 'in_progress') {
                 renderActiveQuizTaking(container);
@@ -1513,6 +1545,91 @@
             if (ws) ws.scrollTop = 0;
         }
 
+        function isQuizItemAnswered(it) {
+            if (it.qType === 'FILL') return it.userAnswer.some(v => (v || '').trim() !== '');
+            return it.userAnswer.length > 0;
+        }
+
+        // ===== 測驗題號面板 =====
+        let quizNavOpen = true;
+
+        function isQuizTakingVisible() {
+            return currentSystemMode === 'quiz' && activeQuizSession && activeQuizSession.status === 'in_progress';
+        }
+
+        // 只決定面板顯示或隱藏 (測驗不在進行中、或不在測驗模式就隱藏)
+        function updateQuizNavVisibility() {
+            const wrap = document.getElementById('quizNavWrap');
+            if (!wrap) return;
+            wrap.style.display = isQuizTakingVisible() ? 'flex' : 'none';
+        }
+
+        // 重建題號按鈕 (開始測驗、還原測驗、切換翻譯等整體重畫時才需要)
+        function buildQuizNav() {
+            updateQuizNavVisibility();
+            const grid = document.getElementById('quizNavGrid');
+            if (!grid || !isQuizTakingVisible()) return;
+            grid.innerHTML = activeQuizSession.items.map((it, i) =>
+                `<button type="button" data-nav="${i}" onclick="jumpToQuizQuestion(${i})" title="跳到第 ${i + 1} 題" class="qnav-btn${isQuizItemAnswered(it) ? ' done' : ''}">${i + 1}</button>`
+            ).join('');
+            const panel = document.getElementById('quizNavPanel');
+            if (panel) panel.style.display = quizNavOpen ? '' : 'none';
+            updateQuizNavSummary();
+        }
+
+        function updateQuizNavSummary() {
+            const el = document.getElementById('quizNavSummary');
+            if (!el || !isQuizTakingVisible()) return;
+            const items = activeQuizSession.items;
+            const left = items.filter(it => !isQuizItemAnswered(it)).length;
+            el.textContent = left === 0 ? `全部已作答（${items.length} 題）` : `未作答 ${left} 題・已作答 ${items.length - left} 題`;
+        }
+
+        // 單題作答狀態改變時，只更新該題按鈕、摘要與頂端進度，不重畫整個測驗
+        function updateQuizProgressUI(qIdx) {
+            if (!activeQuizSession) return;
+            const items = activeQuizSession.items;
+            const answeredCount = items.filter(isQuizItemAnswered).length;
+            const progEl = document.getElementById('quizLiveProgressText');
+            if (progEl) progEl.innerText = `已作答 ${answeredCount} / ${items.length} 題`;
+            const btn = document.querySelector(`#quizNavGrid [data-nav="${qIdx}"]`);
+            if (btn && items[qIdx]) btn.classList.toggle('done', isQuizItemAnswered(items[qIdx]));
+            updateQuizNavSummary();
+        }
+
+        function toggleQuizNav() {
+            quizNavOpen = !quizNavOpen;
+            const panel = document.getElementById('quizNavPanel');
+            if (panel) panel.style.display = quizNavOpen ? '' : 'none';
+        }
+
+        function jumpToQuizQuestion(idx) {
+            const card = document.getElementById('quiz-q-' + idx);
+            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // 單選／複選：就地更新該題的選項外觀 (避免每點一個選項就重畫整份測驗)
+        function refreshQuizCardSelection(qIdx) {
+            const card = document.getElementById('quiz-q-' + qIdx);
+            const item = activeQuizSession && activeQuizSession.items[qIdx];
+            if (!card || !item) return false;
+            const selBtn = ['bg-indigo-50', 'dark:bg-indigo-950/50', 'border-indigo-500', 'text-indigo-950', 'dark:text-indigo-100', 'font-bold', 'shadow-sm'];
+            const unBtn = ['bg-slate-50/70', 'dark:bg-slate-800/60', 'hover:bg-slate-100', 'dark:hover:bg-slate-800', 'border-slate-200/80', 'dark:border-slate-700', 'text-slate-700', 'dark:text-slate-200'];
+            const selTag = ['bg-indigo-600', 'text-white'];
+            const unTag = ['bg-white', 'dark:bg-slate-700', 'text-slate-500', 'dark:text-slate-300', 'border', 'border-slate-200', 'dark:border-slate-600'];
+            card.querySelectorAll('button[data-oi]').forEach(btn => {
+                const on = item.userAnswer.includes(item.displayOptions[Number(btn.dataset.oi)]);
+                btn.classList.remove(...(on ? unBtn : selBtn));
+                btn.classList.add(...(on ? selBtn : unBtn));
+                const tag = btn.firstElementChild;
+                if (tag) {
+                    tag.classList.remove(...(on ? unTag : selTag));
+                    tag.classList.add(...(on ? selTag : unTag));
+                }
+            });
+            return true;
+        }
+
         function toggleQuizOptionChoice(qIdx, optIndex) {
             if (!activeQuizSession || activeQuizSession.status !== 'in_progress') return;
             const item = activeQuizSession.items[qIdx];
@@ -1530,7 +1647,8 @@
                 }
             }
             persistUiState();
-            renderQuizWorkspace();
+            if (refreshQuizCardSelection(qIdx)) updateQuizProgressUI(qIdx);
+            else renderQuizWorkspace();
         }
 
         function updateQuizFillInput(qIdx, blankIdx, value) {
@@ -1538,18 +1656,8 @@
             const item = activeQuizSession.items[qIdx];
             if (!item) return;
             item.userAnswer[blankIdx] = value;
-            persistUiState();
-
-            const answeredCount = activeQuizSession.items.filter(it => {
-                if (it.qType === 'FILL') {
-                    return it.userAnswer.some(v => (v || '').trim() !== '');
-                }
-                return it.userAnswer.length > 0;
-            }).length;
-            const progEl = document.getElementById('quizLiveProgressText');
-            if (progEl) {
-                progEl.innerText = `已作答 ${answeredCount} / ${activeQuizSession.items.length} 題`;
-            }
+            persistUiStateSoon();
+            updateQuizProgressUI(qIdx);
         }
 
         function renderActiveQuizTaking(container) {
@@ -1611,7 +1719,7 @@
                         const isSelected = item.userAnswer.includes(optText);
                         const prefix = letters[oIdx] || (oIdx + 1);
                         return `
-                            <button type="button" onclick="toggleQuizOptionChoice(${idx}, ${oIdx})" class="w-full text-left px-4 py-3 rounded-xl border text-sm sm:text-base font-medium transition flex items-center gap-3 ${
+                            <button type="button" data-oi="${oIdx}" onclick="toggleQuizOptionChoice(${idx}, ${oIdx})" class="w-full text-left px-4 py-3 rounded-xl border text-sm sm:text-base font-medium transition flex items-center gap-3 ${
                                 isSelected
                                 ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-500 text-indigo-950 dark:text-indigo-100 font-bold shadow-sm'
                                 : 'bg-slate-50/70 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200'
@@ -1628,7 +1736,7 @@
                 }
 
                 html += `
-                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+                    <div id="quiz-q-${idx}" style="scroll-margin-top:6rem" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
                         <div class="flex justify-between items-center">
                             <div class="flex items-center gap-2">
                                 <span class="bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 text-xs px-2.5 py-0.5 rounded-md font-extrabold">第 ${idx + 1} 題</span>
@@ -1651,6 +1759,7 @@
             `;
 
             container.innerHTML = html;
+            buildQuizNav();
         }
 
         function escapeHtml(str) {
@@ -1668,6 +1777,7 @@
         let quizShowTranslation = false; // 測驗作答中是否顯示翻譯 (每次開始測驗預設隱藏)
         // 「翻譯英文」按鈕是開關：點一下翻譯並顯示，再點一下恢復原文
         let overviewShowTranslation = Boolean(savedUiState.overviewShowTranslation);
+        let overviewHideStruck = Boolean(savedUiState.overviewHideStruck); // 總覽只看未加刪除線的題目
         let quizShowTranslationView = Boolean(savedUiState.quizShowTranslationView); // 測驗設定頁的題目清單與成績報告
         let isTranslating = false;
 
@@ -1719,20 +1829,24 @@
             return [...set];
         }
 
+        // 帶逾時的 fetch。不傳 AbortSignal：某些嵌入環境 (預覽框、擴充功能) 會把 fetch 參數用 postMessage 轉送，
+        // AbortSignal 無法被複製會出現 DataCloneError；改用 Promise.race 計時，逾時就放棄等待。
+        function fetchWithTimeout(url, options, ms) {
+            let timer;
+            const timeout = new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error('連線逾時，請檢查網路後再試')), ms);
+            });
+            return Promise.race([fetch(url, options), timeout]).finally(() => clearTimeout(timer));
+        }
+
         // 呼叫 Google 翻譯 (免費端點)，多段文字以換行合併成一次請求
         async function googleTranslateBatch(texts) {
             const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=' + encodeURIComponent(texts.join('\n'));
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 15000);
-            try {
-                const res = await fetch(url, { signal: controller.signal });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                const data = await res.json();
-                const out = ((data && data[0]) || []).map(seg => (seg && seg[0]) || '').join('');
-                return out.split('\n').map(x => x.trim());
-            } finally {
-                clearTimeout(timer);
-            }
+            const res = await fetchWithTimeout(url, undefined, 15000);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            const out = ((data && data[0]) || []).map(seg => (seg && seg[0]) || '').join('');
+            return out.split('\n').map(x => x.trim());
         }
 
         async function translateTexts(texts, onProgress) {
@@ -3015,8 +3129,29 @@
         }
 
         // 剩餘題數 = 目前顯示的題目中，尚未加刪除線的題數；同時更新「清除刪除線」按鈕
+        function updateOverviewCountText() {
+            const n = (window.__lastOverviewList || []).length;
+            const missing = (window.__overviewCountMeta && window.__overviewCountMeta.missing) || 0;
+            const countText = missing > 0 ? `共 ${n} 題（缺 ${missing}）` : `共 ${n} 題`;
+            ['searchResultCount', 'searchResultCountCollapsed', 'searchResultCountMobile'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = countText;
+            });
+        }
+
+        function syncHideStruckBtn() {
+            const btn = document.getElementById('hideStruckBtn');
+            if (btn) btn.classList.toggle('is-on', overviewHideStruck);
+        }
+
+        // 切換「只看未刪除線」
+        function toggleHideStruck() {
+            overviewHideStruck = !overviewHideStruck;
+            performSearch();
+        }
+
         function updateStrikeCounters(list) {
-            list = list || window.__lastOverviewList || [];
+            list = list || window.__lastOverviewRange || window.__lastOverviewList || [];
             const struckVisible = list.filter(q => struckQuestionIds.has(String(q.id))).length;
             const remainingText = `剩餘 ${list.length - struckVisible} 題`;
             ['searchRemainingCount', 'searchRemainingCountCollapsed'].forEach(id => {
@@ -3046,6 +3181,15 @@
                 if (container) container.scrollTop = scroll;
                 return;
             }
+            if (overviewHideStruck && nowStruck) {
+                // 「只看未刪除線」開啟時，剛加上刪除線的題目直接從清單移除
+                card.remove();
+                window.__lastOverviewList = (window.__lastOverviewList || []).filter(q => String(q.id) !== key);
+                updateOverviewCountText();
+                updateStrikeCounters();
+                if (container && container.querySelector('[data-question-card]') === null) performSearch();
+                return;
+            }
             const on = ['border-slate-200/60', 'dark:border-slate-800/60', 'bg-slate-100', 'dark:bg-slate-800/60'];
             const off = ['bg-white', 'dark:bg-slate-900', 'border-slate-200/80', 'dark:border-slate-800'];
             card.classList.remove(...(nowStruck ? off : on));
@@ -3063,7 +3207,7 @@
 
         // 清除目前顯示範圍內的刪除線
         function clearVisibleStrikes() {
-            const visible = (window.__lastOverviewList || []).map(q => String(q.id));
+            const visible = (window.__lastOverviewRange || window.__lastOverviewList || []).map(q => String(q.id));
             let cleared = 0;
             visible.forEach(id => { if (struckQuestionIds.delete(id)) cleared++; });
             saveStruckIds();
@@ -3139,20 +3283,19 @@
             } else {
                 displayList = list.filter(matchesQuery).map((q, i) => ({ no: i + 1, q, htmlRaw: '' }));
             }
+            // 範圍內全部題目 (含已刪除線)，供「剩餘題數」「清除刪除線」使用
+            window.__lastOverviewRange = displayList.filter(s => s.q).map(s => s.q);
+            if (overviewHideStruck) {
+                displayList = displayList.filter(s => !s.q || !struckQuestionIds.has(String(s.q.id)));
+            }
             list = displayList.filter(s => s.q).map(s => s.q);
             window.__lastOverviewList = list;
+            window.__overviewCountMeta = { missing: (htmlFilterQuestions.length > 0 && query === '') ? missingCount : 0 };
+            syncHideStruckBtn();
+            updateOverviewCountText();
 
-            const countText = (htmlFilterQuestions.length > 0 && missingCount > 0 && query === '')
-                ? `共 ${list.length} 題（缺 ${missingCount}）`
-                : `共 ${list.length} 題`;
-            document.getElementById('searchResultCount').innerText = countText;
-            const collapsedCountEl = document.getElementById('searchResultCountCollapsed');
-            if (collapsedCountEl) collapsedCountEl.innerText = countText;
-            const mobileCountEl = document.getElementById('searchResultCountMobile');
-            if (mobileCountEl) mobileCountEl.innerText = countText;
-
-            // 剩餘題數 = 目前顯示的題目中，尚未加刪除線的題數
-            updateStrikeCounters(list);
+            // 剩餘題數 = 範圍內尚未加刪除線的題數
+            updateStrikeCounters();
 
             const token = ++overviewRenderToken; // 新的渲染開始，舊的未完成批次作廢
             if (displayList.length === 0) {
@@ -3250,7 +3393,9 @@
             let next = FIRST;
             const appendMore = () => {
                 if (token !== overviewRenderToken || next >= displayList.length) return;
-                const html = displayList.slice(next, next + CHUNK).map(renderSlot).join('');
+                const html = displayList.slice(next, next + CHUNK)
+                    .filter(slot => !(overviewHideStruck && slot.q && struckQuestionIds.has(String(slot.q.id)))) // 分批期間才加刪除線的題目不再補上
+                    .map(renderSlot).join('');
                 next += CHUNK;
                 container.insertAdjacentHTML('beforeend', html);
                 if (next < displayList.length) requestAnimationFrame(appendMore);
@@ -4169,15 +4314,12 @@
                 });
 
                 // 直接透過 REST API (PUT) 寫入 Realtime Database，避免沙盒 WebSocket 阻擋或 SDK 掛起
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 15000);
-                try {
-                    const res = await fetch(restUrl, {
+                {
+                    const res = await fetchWithTimeout(restUrl, {
                         method: 'PUT',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(cleanPayload),
-                        signal: controller.signal
-                    });
+                        body: JSON.stringify(cleanPayload)
+                    }, 15000);
                     if (!res.ok) {
                         let errDetail = '';
                         try {
@@ -4192,8 +4334,6 @@
                         }
                         throw new Error(`HTTP 錯誤 (${res.status})${errDetail}`);
                     }
-                } finally {
-                    clearTimeout(timer);
                 }
                 
                 showToast(`已成功推送至 Firebase 雲端！（測驗題庫 ${window.quizBank.length} 題、紀錄 ${window.quizHistory.length} 筆）`, 'success');
@@ -4231,10 +4371,8 @@
                 showToast('正在從 Firebase 雲端拉取資料...', 'info');
                 let data = null;
 
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 15000);
-                try {
-                    const res = await fetch(restUrl, { method: 'GET', signal: controller.signal });
+                {
+                    const res = await fetchWithTimeout(restUrl, { method: 'GET' }, 15000);
                     if (!res.ok) {
                         let errDetail = '';
                         try {
@@ -4250,8 +4388,6 @@
                         throw new Error(`HTTP 錯誤 (${res.status})${errDetail}`);
                     }
                     data = await res.json();
-                } finally {
-                    clearTimeout(timer);
                 }
 
                 const hasData = data !== null && data !== undefined;
@@ -4325,6 +4461,7 @@
         // ===== 系統模式切換、設定視窗、通知與初始化 =====
         function switchSystemMode(mode) {
             currentSystemMode = mode === 'quiz' ? 'quiz' : 'overview';
+            updateQuizNavVisibility();
             const overviewView = document.getElementById('overviewMainView');
             const quizView = document.getElementById('quizMainView');
             const overviewBtn = document.getElementById('modeOverviewBtn');
@@ -5084,5 +5221,15 @@
             switchSystemMode(currentSystemMode);
         });
     </script>
+    <!-- 測驗題號面板：固定在畫面中上方，測驗進行中才顯示；淺灰＝未作答、靛藍＝已作答，點題號跳到該題 -->
+    <div id="quizNavWrap" style="display:none" class="fixed z-40 flex-col items-end gap-1.5">
+        <button type="button" id="quizNavToggle" onclick="toggleQuizNav()" title="展開或收合題號面板" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-700 hover:bg-slate-600 text-white shadow-lg flex items-center gap-1.5">
+            <i class="fa-solid fa-table-cells"></i> 題號
+        </button>
+        <div id="quizNavPanel" class="rounded-xl bg-slate-700/95 dark:bg-slate-800/95 p-2.5 shadow-lg max-h-[60vh] overflow-y-auto">
+            <div id="quizNavSummary" class="text-[11px] font-semibold text-slate-200 mb-2"></div>
+            <div id="quizNavGrid" class="flex flex-wrap gap-1.5"></div>
+        </div>
+    </div>
 </body>
 </html>
